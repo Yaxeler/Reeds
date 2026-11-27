@@ -1,5 +1,7 @@
 import { script, style } from '@lotva/ples/head'
 
+import { readingCatalog } from './app/modules/reader/constants/catalog'
+
 export default defineNuxtConfig({
 	compatibilityDate: '2025-07-15',
 
@@ -41,4 +43,14 @@ export default defineNuxtConfig({
 	},
 
 	modules: ['@nuxt/eslint', '@pinia/nuxt', '@nuxt/icon'],
+
+	nitro: {
+		prerender: {
+			routes: [
+				'/catalog',
+				'/read',
+				...readingCatalog.map(({ id }) => `/read/${id}`),
+			],
+		},
+	},
 })

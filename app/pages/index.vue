@@ -1,9 +1,19 @@
 <script setup lang="ts">
 	import { annotate } from 'rough-notation'
 
-	import { useReadingSession } from '@/modules/reader'
+	import BaseButton from '@/common/ui/BaseButton.vue'
+	import BaseTextarea from '@/common/ui/BaseTextarea.vue'
+	import {
+		CatalogCard,
+		selectCatalogWorks,
+		useReadingSession,
+	} from '@/modules/reader'
 
 	const { draft, openDraft, openExample } = useReadingSession()
+	const featuredWorks = useState('catalog-selection', selectCatalogWorks)
+	const catalogViewport = useTemplateRef('catalogViewport')
+	const catalogList = useTemplateRef('catalogList')
+	const isCatalogAutoplayStopped = ref(false)
 	const readingAccent = useTemplateRef('readingAccent')
 	const annotation = shallowRef<ReturnType<typeof annotate>>()
 	const hoverMotion = matchMedia(
@@ -24,6 +34,33 @@
 
 	function showReadingAccentOnHover() {
 		if (hoverMotion.matches) showReadingAccent(true)
+	}
+
+	async function stopCatalogAutoplay() {
+		const viewport = catalogViewport.value
+		const list = catalogList.value
+		if (!viewport || !list || isCatalogAutoplayStopped.value) return
+		if (getComputedStyle(list).animationName === 'none') return
+
+		const offset =
+			viewport.getBoundingClientRect().left - list.getBoundingClientRect().left
+		isCatalogAutoplayStopped.value = true
+		await nextTick()
+		viewport.scrollLeft = offset
+	}
+
+	async function stopCatalogAutoplayOnFocus(event: FocusEvent) {
+		const target = event.target
+		if (!(target instanceof HTMLElement) || !target.matches(':focus-visible')) {
+			return
+		}
+
+		await stopCatalogAutoplay()
+		target.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+	}
+
+	function stopCatalogAutoplayOnWheel(event: WheelEvent) {
+		if (event.deltaX || event.shiftKey) void stopCatalogAutoplay()
 	}
 
 	function syncReadingAccent() {
@@ -58,62 +95,100 @@
 </script>
 
 <template>
-	<section class="home">
-		<div class="home__intro">
-			<h1
-				class="home__title"
-				@pointerenter="showReadingAccentOnHover"
-				@pointerleave="syncReadingAccent"
-			>
-				Читайте в своём
-				<span class="home__accent"><span ref="readingAccent">темпе</span></span>
-			</h1>
-
-			<p class="home__description">
-				Вставьте текст и настройте его размер, интервалы и ширину строки так,
-				как вам удобно.
-			</p>
-		</div>
-
-		<form
-			class="home__form"
-			@submit.prevent="openDraft"
-		>
-			<label
-				class="home__label"
-				for="reading-draft"
-			>
-				Текст для чтения
-			</label>
-
-			<textarea
-				id="reading-draft"
-				v-model="draft"
-				class="home__input"
-				placeholder="Вставьте сюда свой текст"
-				required
-				rows="7"
-			></textarea>
-
-			<div class="home__actions">
-				<button
-					class="home__primary"
-					:disabled="!draft.trim()"
-					type="submit"
+	<div>
+		<section class="home">
+			<div class="home__intro">
+				<h1
+					class="home__title"
+					@pointerenter="showReadingAccentOnHover"
+					@pointerleave="syncReadingAccent"
 				>
-					Начать чтение
-				</button>
+					Читайте в своём
+					<span class="home__accent">
+						<span ref="readingAccent">темпе</span>
+					</span>
+				</h1>
 
-				<button
-					class="home__example"
-					type="button"
-					@click="openExample"
-				>
-					Открыть пример
-				</button>
+				<p class="home__description">
+					Вставьте текст и настройте его размер, интервалы и ширину строки так,
+					как вам удобно.
+				</p>
 			</div>
-		</form>
-	</section>
+
+			<form
+				class="home__form"
+				@submit.prevent="openDraft"
+			>
+				<BaseTextarea
+					id="reading-draft"
+					v-model="draft"
+					label="Текст для чтения"
+					placeholder="Вставьте сюда свой текст"
+					required
+					:rows="7"
+				/>
+
+				<div class="home__actions">
+					<BaseButton
+						:disabled="!draft.trim()"
+						type="submit"
+					>
+						Начать чтение
+					</BaseButton>
+
+					<BaseButton
+						type="button"
+						variant="ghost"
+						@click="openExample"
+					>
+						Открыть пример
+					</BaseButton>
+				</div>
+			</form>
+		</section>
+
+		<section
+			class="catalog"
+			aria-labelledby="catalog-title"
+		>
+			<div class="catalog__header">
+				<h2
+					id="catalog-title"
+					class="catalog__title"
+				>
+					Подборка для чтения
+				</h2>
+
+				<BaseButton
+					as-child
+					variant="outline"
+				>
+					<NuxtLink to="/catalog">Весь каталог</NuxtLink>
+				</BaseButton>
+			</div>
+
+			<div
+				ref="catalogViewport"
+				class="catalog__viewport"
+				:class="{ 'catalog__viewport--autoplay': !isCatalogAutoplayStopped }"
+				@focusin="stopCatalogAutoplayOnFocus"
+				@wheel.passive="stopCatalogAutoplayOnWheel"
+			>
+				<ul
+					ref="catalogList"
+					class="catalog__list"
+				>
+					<li
+						v-for="work in featuredWorks"
+						:key="work.id"
+						class="catalog__item"
+					>
+						<CatalogCard :work="work" />
+					</li>
+				</ul>
+			</div>
+		</section>
+	</div>
 </template>
 
 <style scoped>
@@ -152,24 +227,9 @@
 		gap: var(--space-3);
 		min-inline-size: 0;
 		padding: var(--space-5);
-		border: 1px solid color-mix(in srgb, var(--accent) 18%, var(--bg));
-		border-radius: var(--space-4);
-		background: color-mix(in srgb, var(--accent) 5%, var(--bg));
-	}
-
-	.home__label {
-		font-weight: var(--font-weight-bold);
-	}
-
-	.home__input {
-		inline-size: 100%;
-		min-inline-size: 0;
-		padding: var(--space-3);
-		border: 1px solid color-mix(in srgb, var(--text) 48%, var(--bg));
-		border-radius: var(--space-2);
-		background: var(--bg);
-		color: var(--text);
-		resize: vertical;
+		border: 1px solid var(--border);
+		border-radius: var(--radius-panel);
+		background: var(--surface-hover);
 	}
 
 	.home__actions {
@@ -178,50 +238,64 @@
 		gap: var(--space-2);
 	}
 
-	.home__primary,
-	.home__example {
-		min-block-size: 2.5rem;
-		padding: var(--space-2) var(--space-3);
-		transition:
-			background-color 240ms ease,
-			border-color 240ms ease;
-		border: 1px solid var(--accent);
-		border-radius: var(--space-2);
-		font-weight: var(--font-weight-bold);
+	.catalog {
+		max-inline-size: 60rem;
+		margin-inline: auto;
+		padding: var(--space-5) var(--space-4) calc(var(--space-6) * 2);
 	}
 
-	.home__primary {
-		transition-duration: 420ms;
-		transition-timing-function: ease-in-out;
-		background: var(--accent);
-		color: var(--bg);
+	.catalog__header {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-3);
+		margin-block-end: var(--space-3);
 	}
 
-	.home__primary:disabled {
-		border-color: transparent;
-		background: color-mix(in srgb, var(--text) 9%, var(--bg));
-		color: color-mix(in srgb, var(--text) 74%, var(--bg));
-		cursor: default;
+	.catalog__title {
+		font-size: var(--text-xl);
+		line-height: var(--line-height-heading);
 	}
 
-	.home__primary:where(:enabled):hover {
-		background: color-mix(in srgb, var(--accent) 88%, var(--text));
+	.catalog__viewport {
+		overflow-x: auto;
+		scroll-snap-type: x mandatory;
+		container-type: inline-size;
 	}
 
-	.home__example {
-		border-color: transparent;
-		color: var(--accent);
+	.catalog__list {
+		display: flex;
+		gap: var(--space-3);
+		inline-size: max-content;
+		margin: 0;
+		padding: var(--space-1);
+		list-style: none;
 	}
 
-	.home__example:hover {
-		background: color-mix(in srgb, var(--accent) 12%, var(--bg));
+	.catalog__item {
+		inline-size: min(86cqi, 22rem);
+		scroll-snap-align: start;
 	}
 
-	.home__input:focus-visible,
-	.home__primary:focus-visible,
-	.home__example:focus-visible {
-		outline: 2px solid var(--accent);
-		outline-offset: 3px;
+	@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+		.catalog__viewport--autoplay {
+			overflow: clip;
+		}
+
+		.catalog__viewport--autoplay .catalog__list {
+			animation: catalog-drift 110s ease-in-out infinite alternate;
+		}
+
+		.catalog__viewport--autoplay:hover .catalog__list {
+			animation-play-state: paused;
+		}
+	}
+
+	@keyframes catalog-drift {
+		to {
+			transform: translateX(min(0px, 100cqi - 100%));
+		}
 	}
 
 	@media (width <= 42rem) {

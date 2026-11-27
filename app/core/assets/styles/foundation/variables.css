@@ -12,13 +12,25 @@ html.dark {
 
 :root {
 	/* Brand / Primary */
-	--accent: light-dark(#205a49, #a6dcc7);
+	--accent: light-dark(#245749, #a9d9c4);
+	--accent-hover: light-dark(#194538, #c2e7d6);
+	--on-accent: light-dark(#fffdf8, #142820);
 
 	/* Text Colors */
-	--text: light-dark(#212126, #e4e4e7);
+	--text: light-dark(#232923, #eceee7);
+	--text-muted: light-dark(#505a50, #b6c0b8);
 
 	/* Background */
-	--bg: light-dark(#faf8f5, #18181b);
+	--bg: light-dark(#faf8f2, #181e1c);
+	--surface: light-dark(#fffdf8, #222b27);
+	--surface-hover: light-dark(#e8eee5, #2d3a33);
+	--disabled-bg: light-dark(#ebece5, #303a34);
+	--border: light-dark(#d5ded3, #415149);
+	--control-border: light-dark(#77877c, #7e9085);
+
+	/* Radius */
+	--radius-control: 0.55rem;
+	--radius-panel: 1rem;
 
 	/* Fluid Base (320px → 1440px) */
 	--font-size-root: clamp(1.125rem, 1.0893rem + 0.1786vi, 1.25rem);

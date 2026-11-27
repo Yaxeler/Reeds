@@ -1,1 +1,6 @@
 export { useReadingSession } from '@/modules/reader/composables/useReadingSession'
+export { readingCatalog } from '@/modules/reader/constants/catalog'
+export { catalogGenres } from '@/modules/reader/constants/catalog'
+export { default as CatalogCard } from '@/modules/reader/ui/CatalogCard.vue'
+export { selectCatalogWorks } from '@/modules/reader/utils/catalogSelection'
+export { loadCatalogText } from '@/modules/reader/utils/loadCatalogText'

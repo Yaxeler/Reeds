@@ -5,9 +5,32 @@
 		CollapsibleTrigger,
 	} from 'reka-ui'
 
-	import { useReadingSession } from '@/modules/reader'
+	import BaseButton from '@/common/ui/BaseButton.vue'
+	import {
+		loadCatalogText,
+		readingCatalog,
+		useReadingSession,
+	} from '@/modules/reader'
 
-	const { document, settings } = useReadingSession()
+	const { document: pastedDocument, settings } = useReadingSession()
+	const route = useRoute()
+	const catalogWork = computed(() =>
+		readingCatalog.find(({ id }) => id === route.params.id),
+	)
+	const { data: catalogText, status } = await useAsyncData(
+		() => `catalog-text:${catalogWork.value?.id ?? ''}`,
+		() =>
+			catalogWork.value
+				? loadCatalogText(catalogWork.value.id)
+				: Promise.resolve(''),
+	)
+	const document = computed(() => {
+		if (!route.params.id) return pastedDocument.value
+		const work = catalogWork.value
+		return work && catalogText.value
+			? { text: catalogText.value, title: work.title }
+			: null
+	})
 	const heading = useTemplateRef('heading')
 	const settingsOpen = ref(false)
 	const paragraphs = computed(
@@ -20,7 +43,7 @@
 		'--reader-width': `${settings.value.lineWidth}ch`,
 	}))
 
-	useHead({ title: 'Читалка — Reeds' })
+	useHead(() => ({ title: `${document.value?.title ?? 'Читалка'} — Reeds` }))
 
 	onMounted(() => {
 		settingsOpen.value = matchMedia('(width > 42rem)').matches
@@ -40,6 +63,13 @@
 		>
 			{{ document.title }}
 		</h1>
+
+		<p
+			v-if="catalogWork"
+			class="reader__author"
+		>
+			{{ catalogWork.author }}
+		</p>
 
 		<CollapsibleRoot
 			v-model:open="settingsOpen"
@@ -116,7 +146,7 @@
 						/>
 					</div>
 
-					<div class="reader__control">
+					<div class="reader__control reader__control--width">
 						<label for="reader-width">Ширина строки</label>
 
 						<span aria-hidden="true">{{ settings.lineWidth }} зн.</span>
@@ -149,12 +179,23 @@
 			</p>
 		</article>
 
-		<NuxtLink
-			class="reader__back"
-			to="/"
-		>
-			К вводу текста
-		</NuxtLink>
+		<div class="reader__back">
+			<BaseButton
+				as-child
+				variant="outline"
+			>
+				<NuxtLink :to="catalogWork ? '/catalog' : '/'">
+					{{ catalogWork ? 'К каталогу' : 'К вводу текста' }}
+				</NuxtLink>
+			</BaseButton>
+
+			<a
+				v-if="catalogWork"
+				:href="catalogWork.source"
+			>
+				Источник текста
+			</a>
+		</div>
 	</section>
 
 	<section
@@ -169,16 +210,28 @@
 			Читалка
 		</h1>
 
-		<p>Вставьте свой текст или откройте пример на главной.</p>
+		<p v-if="status === 'pending'">Загружаем текст…</p>
 
-		<NuxtLink to="/">На главную</NuxtLink>
+		<p v-else-if="catalogWork">
+			Не удалось загрузить текст. Вернитесь в каталог и попробуйте снова.
+		</p>
+
+		<p v-else-if="route.params.id">
+			Текст не найден. Выберите произведение в каталоге на главной.
+		</p>
+
+		<p v-else>Вставьте свой текст или откройте пример на главной.</p>
+
+		<NuxtLink :to="route.params.id ? '/catalog' : '/'">
+			{{ route.params.id ? 'К каталогу' : 'На главную' }}
+		</NuxtLink>
 	</section>
 </template>
 
 <style scoped>
 	.reader {
 		display: grid;
-		grid-template-areas: 'title settings' 'article settings' 'back settings';
+		grid-template-areas: 'title settings' 'author settings' 'article settings' 'back settings';
 		grid-template-columns: minmax(0, 1fr) minmax(12rem, 15rem);
 		align-items: start;
 		max-inline-size: 60rem;
@@ -193,12 +246,17 @@
 		line-height: var(--line-height-heading);
 	}
 
+	.reader__author {
+		grid-area: author;
+		color: var(--text-muted);
+	}
+
 	.reader__settings {
 		grid-area: settings;
 		min-inline-size: 0;
-		border: 1px solid color-mix(in srgb, var(--accent) 18%, var(--bg));
-		border-radius: var(--space-4);
-		background: color-mix(in srgb, var(--accent) 5%, var(--bg));
+		border: 1px solid var(--border);
+		border-radius: var(--radius-panel);
+		background: var(--surface);
 	}
 
 	.reader__summary {
@@ -209,14 +267,14 @@
 		min-block-size: 2.75rem;
 		inline-size: 100%;
 		padding: var(--space-2) var(--space-3);
-		border-radius: var(--space-4);
+		border-radius: var(--radius-panel);
 		color: var(--text);
 		font-weight: var(--font-weight-bold);
 		text-align: start;
 	}
 
 	.reader__summary:hover {
-		background: color-mix(in srgb, var(--accent) 9%, var(--bg));
+		background: var(--surface-hover);
 	}
 
 	.reader__summary:focus-visible {
@@ -238,8 +296,7 @@
 		gap: var(--space-2);
 		margin-inline: var(--space-3);
 		padding-block: var(--space-3);
-		border-block-start: 1px solid
-			color-mix(in srgb, var(--accent) 18%, var(--bg));
+		border-block-start: 1px solid var(--border);
 	}
 
 	@media (prefers-reduced-motion: no-preference) {
@@ -320,8 +377,11 @@
 	}
 
 	.reader__back {
+		display: flex;
 		grid-area: back;
-		justify-self: start;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-3);
 	}
 
 	.reader--empty {
@@ -334,8 +394,16 @@
 
 	@media (width <= 42rem) {
 		.reader {
-			grid-template-areas: 'title' 'settings' 'article' 'back';
+			grid-template-areas: 'title' 'author' 'settings' 'article' 'back';
 			grid-template-columns: minmax(0, 1fr);
+		}
+
+		.reader__control--width {
+			display: none;
+		}
+
+		.reader__article {
+			max-inline-size: none;
 		}
 
 		.reader--empty {

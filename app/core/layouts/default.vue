@@ -133,15 +133,15 @@
 		block-size: max(44px, 2.5rem);
 		inline-size: max(44px, 2.5rem);
 		transition: background-color 240ms ease;
-		border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--bg));
+		border: 1px solid var(--control-border);
 		border-radius: 50%;
-		background: color-mix(in srgb, var(--accent) 6%, var(--bg));
+		background: var(--surface);
 		color: var(--accent);
 		place-items: center;
 	}
 
 	.layout-header__theme:hover {
-		background: color-mix(in srgb, var(--accent) 14%, var(--bg));
+		background: var(--surface-hover);
 	}
 
 	.layout-header__theme:focus-visible {
