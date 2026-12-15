@@ -1,0 +1,407 @@
+<script setup lang="ts">
+	import {
+		CollapsibleContent,
+		CollapsibleRoot,
+		CollapsibleTrigger,
+	} from 'reka-ui'
+
+	import BaseButton from '@/common/ui/BaseButton.vue'
+	import {
+		loadCatalogText,
+		readingCatalog,
+		useReadingSession,
+	} from '@/modules/reader'
+
+	const { document: pastedDocument, settings } = useReadingSession()
+	const route = useRoute()
+	const catalogWork = computed(() =>
+		readingCatalog.find(({ id }) => id === route.params.id),
+	)
+	const { data: catalogText, status } = await useAsyncData(
+		() => `catalog-text:${catalogWork.value?.id ?? ''}`,
+		() =>
+			catalogWork.value
+				? loadCatalogText(catalogWork.value.id)
+				: Promise.resolve(''),
+	)
+	const document = computed(() => {
+		if (!route.params.id) return pastedDocument.value
+		const work = catalogWork.value
+		return work && catalogText.value
+			? { text: catalogText.value, title: work.title }
+			: null
+	})
+	const heading = useTemplateRef('heading')
+	const settingsOpen = ref(false)
+	const paragraphs = computed(
+		() => document.value?.text.split(/\r?\n(?:[^\S\r\n]*\r?\n)+/) ?? [],
+	)
+	const readerStyle = computed(() => ({
+		'--reader-leading': settings.value.leading,
+		'--reader-letter-spacing': `${settings.value.letterSpacing / 100}em`,
+		'--reader-size': `${settings.value.size}rem`,
+		'--reader-width': `${settings.value.lineWidth}ch`,
+	}))
+
+	useHead(() => ({ title: `${document.value?.title ?? 'Читалка'} — Reeds` }))
+
+	onMounted(() => {
+		settingsOpen.value = matchMedia('(width > 42rem)').matches
+		const frame = requestAnimationFrame(() =>
+			heading.value?.focus({ preventScroll: true }),
+		)
+		onBeforeUnmount(() => cancelAnimationFrame(frame))
+	})
+</script>
+
+<template>
+	<section
+		class="reader"
+		:class="{ 'reader--empty': !document }"
+	>
+		<h1
+			ref="heading"
+			class="reader__title"
+			tabindex="-1"
+		>
+			{{ document?.title ?? 'Читалка' }}
+		</h1>
+
+		<template v-if="document">
+			<p
+				v-if="catalogWork"
+				class="reader__author"
+			>
+				{{ catalogWork.author }}
+			</p>
+
+			<CollapsibleRoot
+				v-model:open="settingsOpen"
+				class="reader__settings"
+			>
+				<CollapsibleTrigger class="reader__summary">
+					<Icon
+						class="reader__settings-icon"
+						name="lucide:sliders-horizontal"
+						mode="svg"
+						aria-hidden="true"
+					/>
+
+					<span>Настройки чтения</span>
+
+					<Icon
+						class="reader__chevron"
+						name="lucide:chevron-down"
+						mode="svg"
+						aria-hidden="true"
+					/>
+				</CollapsibleTrigger>
+
+				<CollapsibleContent class="reader__settings-content">
+					<div class="reader__controls">
+						<div class="reader__control">
+							<label for="reader-size">Размер текста</label>
+
+							<span aria-hidden="true">
+								{{ Math.round(settings.size * 100) }}%
+							</span>
+
+							<input
+								id="reader-size"
+								v-model.number="settings.size"
+								:aria-valuetext="`${Math.round(settings.size * 100)} процентов`"
+								max="2"
+								min="1"
+								step="0.125"
+								type="range"
+							/>
+						</div>
+
+						<div class="reader__control">
+							<label for="reader-leading">Межстрочный интервал</label>
+
+							<span aria-hidden="true">
+								{{ settings.leading.toLocaleString('ru') }}
+							</span>
+
+							<input
+								id="reader-leading"
+								v-model.number="settings.leading"
+								max="2.2"
+								min="1.3"
+								step="0.1"
+								type="range"
+							/>
+						</div>
+
+						<div class="reader__control">
+							<label for="reader-letter-spacing">Межсимвольный интервал</label>
+
+							<span aria-hidden="true">{{ settings.letterSpacing }}%</span>
+
+							<input
+								id="reader-letter-spacing"
+								v-model.number="settings.letterSpacing"
+								:aria-valuetext="`${settings.letterSpacing}% от размера текста`"
+								max="15"
+								min="0"
+								step="1"
+								type="range"
+							/>
+						</div>
+
+						<div class="reader__control reader__control--width">
+							<label for="reader-width">Ширина строки</label>
+
+							<span aria-hidden="true">{{ settings.lineWidth }} зн.</span>
+
+							<input
+								id="reader-width"
+								v-model.number="settings.lineWidth"
+								:aria-valuetext="`${settings.lineWidth} знаков`"
+								max="72"
+								min="24"
+								step="2"
+								type="range"
+							/>
+						</div>
+					</div>
+				</CollapsibleContent>
+			</CollapsibleRoot>
+
+			<article
+				class="reader__article"
+				:style="readerStyle"
+				aria-label="Текст для чтения"
+			>
+				<p
+					v-for="(paragraph, index) in paragraphs"
+					:key="index"
+					class="reader__paragraph"
+				>
+					{{ paragraph }}
+				</p>
+			</article>
+
+			<div class="reader__back">
+				<BaseButton
+					as-child
+					variant="outline"
+				>
+					<NuxtLink :to="catalogWork ? '/catalog' : '/'">
+						{{ catalogWork ? 'К каталогу' : 'К вводу текста' }}
+					</NuxtLink>
+				</BaseButton>
+
+				<a
+					v-if="catalogWork"
+					:href="catalogWork.source"
+				>
+					Источник текста
+				</a>
+			</div>
+		</template>
+
+		<template v-else>
+			<p v-if="status === 'pending'">Загружаем текст…</p>
+
+			<p v-else-if="catalogWork">
+				Не удалось загрузить текст. Вернитесь в каталог и попробуйте снова.
+			</p>
+
+			<p v-else-if="route.params.id">
+				Текст не найден. Выберите произведение в каталоге на главной.
+			</p>
+
+			<p v-else>Вставьте свой текст или откройте пример на главной.</p>
+
+			<NuxtLink :to="route.params.id ? '/catalog' : '/'">
+				{{ route.params.id ? 'К каталогу' : 'На главную' }}
+			</NuxtLink>
+		</template>
+	</section>
+</template>
+
+<style scoped>
+	.reader {
+		display: grid;
+		grid-template-areas: 'title settings' 'author settings' 'article settings' 'back settings';
+		grid-template-columns: minmax(0, 1fr) minmax(12rem, 15rem);
+		align-items: start;
+		max-inline-size: 60rem;
+		margin-inline: auto;
+		padding: var(--space-6) var(--space-4);
+		gap: var(--space-4) var(--space-6);
+	}
+
+	.reader__title {
+		grid-area: title;
+		font-size: var(--text-xl);
+		line-height: var(--line-height-heading);
+	}
+
+	.reader__author {
+		grid-area: author;
+		color: var(--text-muted);
+	}
+
+	.reader__settings {
+		grid-area: settings;
+		min-inline-size: 0;
+		border: 1px solid var(--border);
+		border-radius: var(--radius-panel);
+		background: var(--surface);
+	}
+
+	.reader__summary {
+		display: grid;
+		grid-template-columns: auto minmax(0, 1fr) auto;
+		align-items: center;
+		gap: var(--space-2);
+		min-block-size: 2.75rem;
+		inline-size: 100%;
+		padding: var(--space-2) var(--space-3);
+		border-radius: var(--radius-panel);
+		color: var(--text);
+		font-weight: var(--font-weight-bold);
+		text-align: start;
+	}
+
+	.reader__summary:hover {
+		background: var(--surface-hover);
+	}
+
+	.reader__summary:focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: 3px;
+	}
+
+	.reader__settings-icon,
+	.reader__chevron {
+		color: var(--accent);
+	}
+
+	.reader__summary[data-state='open'] .reader__chevron {
+		transform: rotate(180deg);
+	}
+
+	.reader__controls {
+		display: grid;
+		gap: var(--space-2);
+		margin-inline: var(--space-3);
+		padding-block: var(--space-3);
+		border-block-start: 1px solid var(--border);
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		.reader__summary {
+			transition: background-color 240ms ease;
+		}
+
+		.reader__chevron {
+			transition: transform 260ms ease;
+		}
+
+		.reader__settings-content[data-state='open'] {
+			animation: reader-settings-open 340ms cubic-bezier(0.2, 0.65, 0.3, 1);
+		}
+
+		.reader__settings-content[data-state='closed'] {
+			animation: reader-settings-close 160ms ease-in;
+		}
+	}
+
+	@keyframes reader-settings-open {
+		from {
+			block-size: 0;
+			overflow: clip;
+		}
+
+		to {
+			block-size: var(--reka-collapsible-content-height);
+			overflow: clip;
+		}
+	}
+
+	@keyframes reader-settings-close {
+		from {
+			block-size: var(--reka-collapsible-content-height);
+			overflow: clip;
+		}
+
+		to {
+			block-size: 0;
+			overflow: clip;
+		}
+	}
+
+	.reader__control {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		gap: var(--space-1) var(--space-2);
+		font-size: var(--text-sm);
+	}
+
+	.reader__control span {
+		color: var(--accent);
+		font-variant-numeric: tabular-nums;
+	}
+
+	.reader__control input {
+		grid-column: 1 / -1;
+		min-block-size: 2.5rem;
+		inline-size: 100%;
+		margin: 0;
+		accent-color: var(--accent);
+	}
+
+	.reader__article {
+		grid-area: article;
+		min-inline-size: 0;
+		max-inline-size: var(--reader-width);
+		font-size: var(--reader-size);
+		letter-spacing: var(--reader-letter-spacing);
+		line-height: var(--reader-leading);
+		overflow-wrap: anywhere;
+		white-space: pre-wrap;
+	}
+
+	.reader__paragraph + .reader__paragraph {
+		margin-block-start: 1em;
+	}
+
+	.reader__back {
+		display: flex;
+		grid-area: back;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-3);
+	}
+
+	.reader--empty {
+		grid-template: none / minmax(0, 1fr);
+	}
+
+	.reader--empty .reader__title {
+		grid-area: auto;
+	}
+
+	@media (width <= 42rem) {
+		.reader {
+			grid-template-areas: 'title' 'author' 'settings' 'article' 'back';
+			grid-template-columns: minmax(0, 1fr);
+		}
+
+		.reader__control--width {
+			display: none;
+		}
+
+		.reader__article {
+			max-inline-size: none;
+		}
+
+		.reader--empty {
+			grid-template-areas: none;
+		}
+	}
+</style>

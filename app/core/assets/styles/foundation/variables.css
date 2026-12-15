@@ -7,24 +7,47 @@ html.light {
 }
 
 html.dark {
+	--text: var(--text-in-dark);
+
 	color-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+	html:not(.light) {
+		--text: var(--text-in-dark);
+	}
 }
 
 :root {
 	/* Brand / Primary */
-	--accent: light-dark(#205a49, #a6dcc7);
+	--accent: light-dark(#68452f, #e0b68f);
+	--accent-hover: light-dark(#533622, #f0cba5);
+	--on-accent: light-dark(#fffaf1, #2a1c13);
 
 	/* Text Colors */
-	--text: light-dark(#212126, #e4e4e7);
+	--text: #30251d;
+	--text-in-dark: #f3e8dc;
+	--text-muted: light-dark(#635448, #c9b8a7);
 
 	/* Background */
-	--bg: light-dark(#faf8f5, #18181b);
+	--bg: light-dark(#f6f0e5, #211a16);
+	--surface: light-dark(#fffaf1, #2d241e);
+	--icon-control-bg: light-dark(#f0e4d1, #3a2c23);
+	--surface-hover: light-dark(#e6d4bb, #49372b);
+	--disabled-bg: light-dark(#e9dfd0, #3a3028);
+	--border: light-dark(#dfd0bc, #514237);
+	--control-border: light-dark(#806c58, #8c7865);
+
+	/* Radius */
+	--radius-control: 0.55rem;
+	--radius-panel: 1rem;
 
 	/* Fluid Base (320px → 1440px) */
 	--font-size-root: clamp(1.125rem, 1.0893rem + 0.1786vi, 1.25rem);
 
 	/* Fluid Typography (в rem относительно базового) */
 	--font-family: Inter, system-ui, sans-serif;
+	--font-family-display: Georgia, 'Times New Roman', serif;
 	--font-weight-regular: 400;
 	--font-weight-bold: 700;
 	--line-height-body: 1.5;
