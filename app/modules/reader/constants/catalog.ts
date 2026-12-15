@@ -5,11 +5,13 @@ export const catalogGenres = [
 	{ id: 'story', label: 'Рассказы' },
 ] as const
 
+export type CatalogEditionId =
+	'lermontov' | 'pushkin' | 'tolstoy-first' | 'tolstoy-second' | 'tyutchev'
+
 export type CatalogGenre = (typeof catalogGenres)[number]['id']
 
 export interface CatalogWork {
 	author: string
-	coverOffset?: number
 	description: string
 	genre: CatalogGenre
 	id: string
@@ -20,7 +22,6 @@ export interface CatalogWork {
 export const readingCatalog: CatalogWork[] = [
 	{
 		author: 'Михаил Лермонтов',
-		coverOffset: 0,
 		description:
 			'Одинокий парус в море и размышление о том, зачем искать бурю.',
 		genre: 'poetry',
@@ -30,7 +31,6 @@ export const readingCatalog: CatalogWork[] = [
 	},
 	{
 		author: 'Фёдор Тютчев',
-		coverOffset: 50,
 		description:
 			'Первый майский гром, дождь и весенний лес в стихотворении Тютчева.',
 		genre: 'poetry',
@@ -40,7 +40,6 @@ export const readingCatalog: CatalogWork[] = [
 	},
 	{
 		author: 'Лев Толстой',
-		coverOffset: 100,
 		description:
 			'Короткая басня о том, как муравей и голубка помогли друг другу.',
 		genre: 'fable',

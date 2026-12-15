@@ -7,26 +7,35 @@ html.light {
 }
 
 html.dark {
+	--text: var(--text-in-dark);
+
 	color-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+	html:not(.light) {
+		--text: var(--text-in-dark);
+	}
 }
 
 :root {
 	/* Brand / Primary */
-	--accent: light-dark(#245749, #a9d9c4);
-	--accent-hover: light-dark(#194538, #c2e7d6);
-	--on-accent: light-dark(#fffdf8, #142820);
+	--accent: light-dark(#68452f, #e0b68f);
+	--accent-hover: light-dark(#533622, #f0cba5);
+	--on-accent: light-dark(#fffaf1, #2a1c13);
 
 	/* Text Colors */
-	--text: light-dark(#232923, #eceee7);
-	--text-muted: light-dark(#505a50, #b6c0b8);
+	--text: #30251d;
+	--text-in-dark: #f3e8dc;
+	--text-muted: light-dark(#635448, #c9b8a7);
 
 	/* Background */
-	--bg: light-dark(#faf8f2, #181e1c);
-	--surface: light-dark(#fffdf8, #222b27);
-	--surface-hover: light-dark(#e8eee5, #2d3a33);
-	--disabled-bg: light-dark(#ebece5, #303a34);
-	--border: light-dark(#d5ded3, #415149);
-	--control-border: light-dark(#77877c, #7e9085);
+	--bg: light-dark(#f6f0e5, #211a16);
+	--surface: light-dark(#fffaf1, #2d241e);
+	--surface-hover: light-dark(#eee2cf, #3b2e25);
+	--disabled-bg: light-dark(#e9dfd0, #3a3028);
+	--border: light-dark(#dfd0bc, #514237);
+	--control-border: light-dark(#806c58, #8c7865);
 
 	/* Radius */
 	--radius-control: 0.55rem;
@@ -37,6 +46,7 @@ html.dark {
 
 	/* Fluid Typography (в rem относительно базового) */
 	--font-family: Inter, system-ui, sans-serif;
+	--font-family-display: Georgia, 'Times New Roman', serif;
 	--font-weight-regular: 400;
 	--font-weight-bold: 700;
 	--line-height-body: 1.5;

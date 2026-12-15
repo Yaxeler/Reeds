@@ -47,184 +47,178 @@
 
 	onMounted(() => {
 		settingsOpen.value = matchMedia('(width > 42rem)').matches
-		heading.value?.focus()
+		const frame = requestAnimationFrame(() =>
+			heading.value?.focus({ preventScroll: true }),
+		)
+		onBeforeUnmount(() => cancelAnimationFrame(frame))
 	})
 </script>
 
 <template>
 	<section
-		v-if="document"
 		class="reader"
+		:class="{ 'reader--empty': !document }"
 	>
 		<h1
 			ref="heading"
 			class="reader__title"
 			tabindex="-1"
 		>
-			{{ document.title }}
+			{{ document?.title ?? 'Читалка' }}
 		</h1>
 
-		<p
-			v-if="catalogWork"
-			class="reader__author"
-		>
-			{{ catalogWork.author }}
-		</p>
-
-		<CollapsibleRoot
-			v-model:open="settingsOpen"
-			class="reader__settings"
-		>
-			<CollapsibleTrigger class="reader__summary">
-				<Icon
-					class="reader__settings-icon"
-					name="lucide:sliders-horizontal"
-					mode="svg"
-					aria-hidden="true"
-				/>
-
-				<span>Настройки чтения</span>
-
-				<Icon
-					class="reader__chevron"
-					name="lucide:chevron-down"
-					mode="svg"
-					aria-hidden="true"
-				/>
-			</CollapsibleTrigger>
-
-			<CollapsibleContent class="reader__settings-content">
-				<div class="reader__controls">
-					<div class="reader__control">
-						<label for="reader-size">Размер текста</label>
-
-						<span aria-hidden="true">
-							{{ Math.round(settings.size * 100) }}%
-						</span>
-
-						<input
-							id="reader-size"
-							v-model.number="settings.size"
-							:aria-valuetext="`${Math.round(settings.size * 100)} процентов`"
-							max="2"
-							min="1"
-							step="0.125"
-							type="range"
-						/>
-					</div>
-
-					<div class="reader__control">
-						<label for="reader-leading">Межстрочный интервал</label>
-
-						<span aria-hidden="true">
-							{{ settings.leading.toLocaleString('ru') }}
-						</span>
-
-						<input
-							id="reader-leading"
-							v-model.number="settings.leading"
-							max="2.2"
-							min="1.3"
-							step="0.1"
-							type="range"
-						/>
-					</div>
-
-					<div class="reader__control">
-						<label for="reader-letter-spacing">Межсимвольный интервал</label>
-
-						<span aria-hidden="true">{{ settings.letterSpacing }}%</span>
-
-						<input
-							id="reader-letter-spacing"
-							v-model.number="settings.letterSpacing"
-							:aria-valuetext="`${settings.letterSpacing}% от размера текста`"
-							max="15"
-							min="0"
-							step="1"
-							type="range"
-						/>
-					</div>
-
-					<div class="reader__control reader__control--width">
-						<label for="reader-width">Ширина строки</label>
-
-						<span aria-hidden="true">{{ settings.lineWidth }} зн.</span>
-
-						<input
-							id="reader-width"
-							v-model.number="settings.lineWidth"
-							:aria-valuetext="`${settings.lineWidth} знаков`"
-							max="72"
-							min="24"
-							step="2"
-							type="range"
-						/>
-					</div>
-				</div>
-			</CollapsibleContent>
-		</CollapsibleRoot>
-
-		<article
-			class="reader__article"
-			:style="readerStyle"
-			aria-label="Текст для чтения"
-		>
+		<template v-if="document">
 			<p
-				v-for="(paragraph, index) in paragraphs"
-				:key="index"
-				class="reader__paragraph"
-			>
-				{{ paragraph }}
-			</p>
-		</article>
-
-		<div class="reader__back">
-			<BaseButton
-				as-child
-				variant="outline"
-			>
-				<NuxtLink :to="catalogWork ? '/catalog' : '/'">
-					{{ catalogWork ? 'К каталогу' : 'К вводу текста' }}
-				</NuxtLink>
-			</BaseButton>
-
-			<a
 				v-if="catalogWork"
-				:href="catalogWork.source"
+				class="reader__author"
 			>
-				Источник текста
-			</a>
-		</div>
-	</section>
+				{{ catalogWork.author }}
+			</p>
 
-	<section
-		v-else
-		class="reader reader--empty"
-	>
-		<h1
-			ref="heading"
-			class="reader__title"
-			tabindex="-1"
-		>
-			Читалка
-		</h1>
+			<CollapsibleRoot
+				v-model:open="settingsOpen"
+				class="reader__settings"
+			>
+				<CollapsibleTrigger class="reader__summary">
+					<Icon
+						class="reader__settings-icon"
+						name="lucide:sliders-horizontal"
+						mode="svg"
+						aria-hidden="true"
+					/>
 
-		<p v-if="status === 'pending'">Загружаем текст…</p>
+					<span>Настройки чтения</span>
 
-		<p v-else-if="catalogWork">
-			Не удалось загрузить текст. Вернитесь в каталог и попробуйте снова.
-		</p>
+					<Icon
+						class="reader__chevron"
+						name="lucide:chevron-down"
+						mode="svg"
+						aria-hidden="true"
+					/>
+				</CollapsibleTrigger>
 
-		<p v-else-if="route.params.id">
-			Текст не найден. Выберите произведение в каталоге на главной.
-		</p>
+				<CollapsibleContent class="reader__settings-content">
+					<div class="reader__controls">
+						<div class="reader__control">
+							<label for="reader-size">Размер текста</label>
 
-		<p v-else>Вставьте свой текст или откройте пример на главной.</p>
+							<span aria-hidden="true">
+								{{ Math.round(settings.size * 100) }}%
+							</span>
 
-		<NuxtLink :to="route.params.id ? '/catalog' : '/'">
-			{{ route.params.id ? 'К каталогу' : 'На главную' }}
-		</NuxtLink>
+							<input
+								id="reader-size"
+								v-model.number="settings.size"
+								:aria-valuetext="`${Math.round(settings.size * 100)} процентов`"
+								max="2"
+								min="1"
+								step="0.125"
+								type="range"
+							/>
+						</div>
+
+						<div class="reader__control">
+							<label for="reader-leading">Межстрочный интервал</label>
+
+							<span aria-hidden="true">
+								{{ settings.leading.toLocaleString('ru') }}
+							</span>
+
+							<input
+								id="reader-leading"
+								v-model.number="settings.leading"
+								max="2.2"
+								min="1.3"
+								step="0.1"
+								type="range"
+							/>
+						</div>
+
+						<div class="reader__control">
+							<label for="reader-letter-spacing">Межсимвольный интервал</label>
+
+							<span aria-hidden="true">{{ settings.letterSpacing }}%</span>
+
+							<input
+								id="reader-letter-spacing"
+								v-model.number="settings.letterSpacing"
+								:aria-valuetext="`${settings.letterSpacing}% от размера текста`"
+								max="15"
+								min="0"
+								step="1"
+								type="range"
+							/>
+						</div>
+
+						<div class="reader__control reader__control--width">
+							<label for="reader-width">Ширина строки</label>
+
+							<span aria-hidden="true">{{ settings.lineWidth }} зн.</span>
+
+							<input
+								id="reader-width"
+								v-model.number="settings.lineWidth"
+								:aria-valuetext="`${settings.lineWidth} знаков`"
+								max="72"
+								min="24"
+								step="2"
+								type="range"
+							/>
+						</div>
+					</div>
+				</CollapsibleContent>
+			</CollapsibleRoot>
+
+			<article
+				class="reader__article"
+				:style="readerStyle"
+				aria-label="Текст для чтения"
+			>
+				<p
+					v-for="(paragraph, index) in paragraphs"
+					:key="index"
+					class="reader__paragraph"
+				>
+					{{ paragraph }}
+				</p>
+			</article>
+
+			<div class="reader__back">
+				<BaseButton
+					as-child
+					variant="outline"
+				>
+					<NuxtLink :to="catalogWork ? '/catalog' : '/'">
+						{{ catalogWork ? 'К каталогу' : 'К вводу текста' }}
+					</NuxtLink>
+				</BaseButton>
+
+				<a
+					v-if="catalogWork"
+					:href="catalogWork.source"
+				>
+					Источник текста
+				</a>
+			</div>
+		</template>
+
+		<template v-else>
+			<p v-if="status === 'pending'">Загружаем текст…</p>
+
+			<p v-else-if="catalogWork">
+				Не удалось загрузить текст. Вернитесь в каталог и попробуйте снова.
+			</p>
+
+			<p v-else-if="route.params.id">
+				Текст не найден. Выберите произведение в каталоге на главной.
+			</p>
+
+			<p v-else>Вставьте свой текст или откройте пример на главной.</p>
+
+			<NuxtLink :to="route.params.id ? '/catalog' : '/'">
+				{{ route.params.id ? 'К каталогу' : 'На главную' }}
+			</NuxtLink>
+		</template>
 	</section>
 </template>
 

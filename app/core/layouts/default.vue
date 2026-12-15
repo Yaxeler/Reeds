@@ -60,13 +60,34 @@
 </script>
 
 <template>
+	<a
+		class="layout-skip"
+		href="#main-content"
+	>
+		Перейти к содержимому
+	</a>
+
 	<header class="layout-header">
 		<NuxtLink
 			class="layout-header__brand"
 			to="/"
 		>
+			<span class="layout-header__mark">
+				<Icon
+					name="lucide:book-open"
+					mode="svg"
+					aria-hidden="true"
+				/>
+			</span>
 			Reeds
 		</NuxtLink>
+
+		<nav
+			class="layout-header__nav"
+			aria-label="Основная навигация"
+		>
+			<NuxtLink to="/catalog">Каталог</NuxtLink>
+		</nav>
 
 		<button
 			class="layout-header__theme"
@@ -92,38 +113,85 @@
 		</button>
 	</header>
 
-	<main>
+	<main
+		id="main-content"
+		tabindex="-1"
+	>
 		<slot></slot>
 	</main>
 </template>
 
 <style scoped>
+	.layout-skip {
+		position: fixed;
+		z-index: 1;
+		inset-block-start: var(--space-2);
+		inset-inline-start: var(--space-2);
+		padding: var(--space-2) var(--space-3);
+		border: 1px solid var(--control-border);
+		border-radius: var(--radius-control);
+		background: var(--surface);
+	}
+
+	.layout-skip:not(:focus) {
+		clip-path: inset(100%);
+	}
+
 	.layout-header {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		justify-content: space-between;
-		gap: var(--space-2);
-		max-inline-size: 60rem;
+		gap: var(--space-3);
+		max-inline-size: 64rem;
 		margin-inline: auto;
 		padding: var(--space-3) var(--space-4);
+		border-block-end: 1px solid var(--border);
 	}
 
 	.layout-header__brand {
-		transform-origin: left center;
-		transition: transform 160ms ease-out;
-		font-size: var(--text-lg);
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+		min-block-size: 44px;
+		margin-inline-end: auto;
+		font-family: var(--font-family-display);
+		font-size: var(--text-xl);
 		font-weight: var(--font-weight-bold);
+		letter-spacing: -0.07em;
+		line-height: 1;
 		text-decoration: none;
 	}
 
-	@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-		.layout-header__brand:hover {
-			transform: scale(1.06);
-		}
+	.layout-header__mark {
+		display: grid;
+		block-size: 1.8rem;
+		inline-size: 1.8rem;
+		border-radius: 50%;
+		background: var(--accent);
+		color: var(--on-accent);
+		font-size: 1rem;
+		place-items: center;
 	}
 
-	.layout-header__brand:focus-visible {
+	.layout-header__nav a {
+		display: flex;
+		align-items: center;
+		min-block-size: 44px;
+		color: var(--text);
+		font-size: var(--text-sm);
+		font-weight: 600;
+		text-decoration: none;
+	}
+
+	.layout-header__nav a:hover,
+	.layout-header__nav a[aria-current='page'] {
+		color: var(--accent);
+		text-decoration: underline;
+		text-underline-offset: 0.18em;
+	}
+
+	.layout-header__brand:focus-visible,
+	.layout-header__nav a:focus-visible {
 		outline: 2px solid var(--accent);
 		outline-offset: 4px;
 	}

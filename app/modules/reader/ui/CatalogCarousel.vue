@@ -1,0 +1,475 @@
+<script setup lang="ts">
+	import BaseButton from '@/common/ui/BaseButton.vue'
+	import CatalogCard from '@/modules/reader/ui/CatalogCard.vue'
+	import { selectCatalogWorks } from '@/modules/reader/utils/catalogSelection'
+
+	const featuredWorks = selectCatalogWorks()
+	const viewport = useTemplateRef('viewport')
+	const track = useTemplateRef('track')
+	const rotationButton = useTemplateRef('rotationButton')
+	const motionPreference = matchMedia('(prefers-reduced-motion: reduce)')
+	const reducedMotion = ref(motionPreference.matches)
+	const isPlaying = ref(!motionPreference.matches)
+	const isVisible = ref(false)
+	const isHovered = ref(false)
+	const autoplaySpeed = 24
+	const stepDuration = 260
+	const manualScroll = { frame: 0, pendingSteps: 0 }
+
+	function browse(direction: -1 | 1) {
+		pause()
+		manualScroll.pendingSteps = Math.max(
+			-featuredWorks.length,
+			Math.min(featuredWorks.length, manualScroll.pendingSteps + direction),
+		)
+		if (!manualScroll.frame) moveOneBook()
+	}
+
+	function focusAdjacentBook(event: KeyboardEvent, direction: -1 | 1) {
+		const target = event.target
+		if (
+			!(target instanceof HTMLAnchorElement) ||
+			target.tabIndex !== 0 ||
+			event.altKey ||
+			event.ctrlKey ||
+			event.metaKey ||
+			event.shiftKey
+		) {
+			return
+		}
+
+		const item = target.closest('li')
+		const next =
+			direction > 0 ? item?.nextElementSibling : item?.previousElementSibling
+		event.preventDefault()
+		next?.querySelector<HTMLAnchorElement>('a[tabindex="0"]')?.focus({
+			preventScroll: true,
+		})
+	}
+
+	function focusBook(event: FocusEvent) {
+		releaseTrack()
+
+		const target = event.target
+		if (
+			target instanceof HTMLAnchorElement &&
+			target.matches(':focus-visible')
+		) {
+			target.scrollIntoView({
+				block: 'nearest',
+				inline: 'nearest',
+			})
+		}
+	}
+
+	function moveOneBook() {
+		const container = viewport.value
+		const first = track.value?.children[0]
+		const second = track.value?.children[1]
+		const direction = Math.sign(manualScroll.pendingSteps)
+		if (!container || !first || !second || !direction) return
+
+		const step =
+			second.getBoundingClientRect().left - first.getBoundingClientRect().left
+		const end = container.scrollWidth - container.clientWidth
+		const start = container.scrollLeft
+		const nextIndex =
+			direction > 0
+				? Math.floor((start + 1) / step) + 1
+				: Math.ceil((start - 1) / step) - 1
+		const target = Math.max(0, Math.min(end, nextIndex * step))
+
+		manualScroll.pendingSteps -= direction
+		if (Math.abs(target - start) < 1) {
+			manualScroll.pendingSteps = 0
+			return
+		}
+
+		if (reducedMotion.value) {
+			container.scrollTo({ behavior: 'instant', left: target })
+			return
+		}
+
+		const startedAt = performance.now()
+		const animate = (time: number) => {
+			const progress = Math.min(1, Math.max(0, time - startedAt) / stepDuration)
+			const eased = (1 - Math.cos(progress * Math.PI)) / 2
+			container.scrollTo({
+				behavior: 'instant',
+				left: start + (target - start) * eased,
+			})
+
+			if (progress < 1) {
+				manualScroll.frame = requestAnimationFrame(animate)
+				return
+			}
+
+			manualScroll.frame = 0
+			moveOneBook()
+		}
+
+		manualScroll.frame = requestAnimationFrame(animate)
+	}
+
+	function pause() {
+		isPlaying.value = false
+	}
+
+	function pauseOnFocus(event: FocusEvent) {
+		if (
+			event.target !== rotationButton.value ||
+			rotationButton.value?.matches(':focus-visible')
+		) {
+			pause()
+		}
+	}
+
+	function pauseOnWheel(event: WheelEvent) {
+		if (event.deltaX || event.shiftKey) releaseTrack()
+	}
+
+	function releaseTrack() {
+		pause()
+		stopManualScroll()
+	}
+
+	function stopManualScroll() {
+		cancelAnimationFrame(manualScroll.frame)
+		manualScroll.frame = 0
+		manualScroll.pendingSteps = 0
+	}
+
+	function syncMotion(event: MediaQueryListEvent) {
+		reducedMotion.value = event.matches
+		if (event.matches) releaseTrack()
+	}
+
+	function toggleAutoplay() {
+		stopManualScroll()
+		isPlaying.value = !isPlaying.value
+	}
+
+	function trackHover(event: PointerEvent) {
+		isHovered.value =
+			event.type === 'pointerenter' && event.pointerType === 'mouse'
+	}
+
+	watchEffect(
+		(onCleanup) => {
+			const container = viewport.value
+			const list = track.value
+			if (
+				!container ||
+				!list ||
+				!isPlaying.value ||
+				reducedMotion.value ||
+				isHovered.value ||
+				!isVisible.value
+			) {
+				return
+			}
+
+			let animation: Animation | undefined
+			let cycleWidth = 0
+			let duration = 0
+
+			function progress() {
+				return (Number(animation?.currentTime ?? 0) % duration) / duration
+			}
+
+			const syncAnimation = () => {
+				const first = list.firstElementChild
+				const repeatedFirst = list.children[featuredWorks.length]
+				if (!first || !repeatedFirst) return
+
+				const width =
+					repeatedFirst.getBoundingClientRect().left -
+					first.getBoundingClientRect().left
+				if (width <= 0 || Math.abs(width - cycleWidth) < 0.01) return
+
+				const phase = animation
+					? progress()
+					: (container.scrollLeft % width) / width
+				animation?.cancel()
+				cycleWidth = width
+				duration = (cycleWidth / autoplaySpeed) * 1000
+				animation = list.animate(
+					[
+						{ transform: 'translateX(0)' },
+						{ transform: `translateX(-${cycleWidth}px)` },
+					],
+					{ duration, iterations: Infinity },
+				)
+				animation.currentTime = phase * duration
+				container.scrollTo({ behavior: 'instant', left: 0 })
+			}
+
+			const resizeObserver = new ResizeObserver(syncAnimation)
+			resizeObserver.observe(container)
+			syncAnimation()
+
+			onCleanup(() => {
+				resizeObserver.disconnect()
+				if (!animation) return
+
+				const offset = progress() * cycleWidth
+				animation.cancel()
+				container.scrollTo({ behavior: 'instant', left: offset })
+			})
+		},
+		{ flush: 'sync' },
+	)
+
+	onMounted(() => {
+		motionPreference.addEventListener('change', syncMotion)
+		const observer = new IntersectionObserver(
+			([entry]) => {
+				isVisible.value = (entry?.intersectionRatio ?? 0) >= 0.25
+			},
+			{ threshold: 0.25 },
+		)
+		if (viewport.value) observer.observe(viewport.value)
+		onBeforeUnmount(() => observer.disconnect())
+	})
+
+	onBeforeUnmount(() => {
+		motionPreference.removeEventListener('change', syncMotion)
+		stopManualScroll()
+	})
+</script>
+
+<template>
+	<section
+		class="catalog-carousel"
+		aria-labelledby="featured"
+	>
+		<div
+			class="catalog-carousel__inner"
+			@focusin="pauseOnFocus"
+		>
+			<div class="catalog-carousel__header">
+				<div>
+					<h2
+						id="featured"
+						class="catalog-carousel__title"
+						tabindex="-1"
+					>
+						Полка для чтения
+					</h2>
+
+					<p class="catalog-carousel__description">
+						Стихи, басни, сказки и рассказы русских классиков.
+					</p>
+				</div>
+
+				<BaseButton
+					as-child
+					variant="outline"
+				>
+					<NuxtLink to="/catalog">
+						Весь каталог
+						<Icon
+							name="lucide:arrow-up-right"
+							mode="svg"
+							aria-hidden="true"
+						/>
+					</NuxtLink>
+				</BaseButton>
+
+				<div class="catalog-carousel__controls">
+					<button
+						v-if="!reducedMotion"
+						ref="rotationButton"
+						class="catalog-carousel__control"
+						:aria-label="
+							isPlaying
+								? 'Приостановить автопрокрутку'
+								: 'Включить автопрокрутку'
+						"
+						aria-controls="featured-works"
+						type="button"
+						@click="toggleAutoplay"
+					>
+						<Icon
+							:name="isPlaying ? 'lucide:pause' : 'lucide:play'"
+							mode="svg"
+							aria-hidden="true"
+						/>
+					</button>
+
+					<button
+						class="catalog-carousel__control"
+						aria-label="Предыдущие произведения"
+						aria-controls="featured-works"
+						type="button"
+						@click="browse(-1)"
+					>
+						<Icon
+							name="lucide:arrow-left"
+							mode="svg"
+							aria-hidden="true"
+						/>
+					</button>
+
+					<button
+						class="catalog-carousel__control"
+						aria-label="Следующие произведения"
+						aria-controls="featured-works"
+						type="button"
+						@click="browse(1)"
+					>
+						<Icon
+							name="lucide:arrow-right"
+							mode="svg"
+							aria-hidden="true"
+						/>
+					</button>
+				</div>
+			</div>
+
+			<div
+				id="featured-works"
+				ref="viewport"
+				class="catalog-carousel__viewport"
+				tabindex="-1"
+				@focusin="focusBook"
+				@pointerdown.passive="releaseTrack"
+				@wheel.passive="pauseOnWheel"
+			>
+				<ul
+					ref="track"
+					class="catalog-carousel__track"
+				>
+					<template v-for="copy in reducedMotion ? 1 : 2">
+						<li
+							v-for="work in featuredWorks"
+							:key="`${copy}-${work.id}`"
+							class="catalog-carousel__item"
+							:aria-hidden="copy === 2 || undefined"
+							@mousedown="copy === 2 && $event.preventDefault()"
+						>
+							<CatalogCard
+								:work="work"
+								:tabindex="copy === 2 ? -1 : 0"
+								compact
+								@keydown.left="focusAdjacentBook($event, -1)"
+								@keydown.right="focusAdjacentBook($event, 1)"
+								@pointerenter="trackHover"
+								@pointerleave="trackHover"
+							/>
+						</li>
+					</template>
+				</ul>
+			</div>
+		</div>
+	</section>
+</template>
+
+<style scoped>
+	.catalog-carousel {
+		border-block: 1px solid var(--border);
+		background: var(--surface-hover);
+	}
+
+	.catalog-carousel__inner {
+		max-inline-size: 64rem;
+		margin-inline: auto;
+		padding: clamp(var(--space-4), 3vw, var(--space-6)) var(--space-4);
+	}
+
+	.catalog-carousel__header {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: end;
+		gap: var(--space-3);
+		margin-block-end: var(--space-3);
+	}
+
+	.catalog-carousel__header > :first-child {
+		flex: 1 1 19rem;
+	}
+
+	.catalog-carousel__title {
+		scroll-margin-block-start: var(--space-4);
+		font-family: var(--font-family-display);
+		font-size: clamp(2rem, 4vw, 3rem);
+		font-weight: var(--font-weight-regular);
+		letter-spacing: -0.04em;
+		line-height: var(--line-height-heading);
+	}
+
+	.catalog-carousel__description {
+		margin-block-start: var(--space-1);
+		color: var(--text-muted);
+	}
+
+	.catalog-carousel__controls {
+		display: flex;
+		gap: var(--space-2);
+	}
+
+	.catalog-carousel__control {
+		display: grid;
+		block-size: max(44px, 2.5rem);
+		inline-size: max(44px, 2.5rem);
+		border: 1px solid var(--control-border);
+		border-radius: 50%;
+		background: var(--surface);
+		color: var(--accent);
+		place-items: center;
+	}
+
+	.catalog-carousel__control:hover {
+		background: var(--bg);
+	}
+
+	.catalog-carousel__control:focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: 3px;
+	}
+
+	.catalog-carousel__viewport {
+		overflow-x: auto;
+		overscroll-behavior-inline: contain;
+		scroll-behavior: smooth;
+		scroll-padding-inline: var(--space-1);
+		scrollbar-width: none;
+		container-type: inline-size;
+	}
+
+	.catalog-carousel__viewport::-webkit-scrollbar {
+		display: none;
+	}
+
+	.catalog-carousel__track {
+		--visible-width: calc(100cqi - 2 * var(--space-1));
+
+		display: grid;
+		grid-auto-columns: calc((var(--visible-width) - 3 * var(--space-3)) / 4);
+		grid-auto-flow: column;
+		gap: var(--space-3);
+		inline-size: max-content;
+		margin: 0;
+		padding: var(--space-1) var(--space-1) var(--space-2);
+	}
+
+	.catalog-carousel__item {
+		min-inline-size: 0;
+	}
+
+	.catalog-carousel__item::marker {
+		color: transparent;
+	}
+
+	@media (width <= 52rem) {
+		.catalog-carousel__track {
+			grid-auto-columns: max(10rem, var(--visible-width) * 0.34);
+		}
+	}
+
+	@media (width <= 34rem) {
+		.catalog-carousel__track {
+			grid-auto-columns: max(10rem, var(--visible-width) * 0.63);
+		}
+	}
+</style>
