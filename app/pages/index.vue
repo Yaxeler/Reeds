@@ -581,6 +581,23 @@
 			grid-template-columns: minmax(0, 1fr);
 		}
 
+		.home__actions {
+			display: grid;
+			grid-template-columns: minmax(0, 1fr);
+			inline-size: 100%;
+			max-inline-size: 24rem;
+			margin-inline: auto;
+		}
+
+		.home__actions :deep(.base-button) {
+			inline-size: 100%;
+		}
+
+		.home__form > :deep(.base-button),
+		.home__preview :deep(.base-button) {
+			inline-size: 100%;
+		}
+
 		.home__steps {
 			grid-template-columns: minmax(0, 1fr);
 			gap: var(--space-5);
