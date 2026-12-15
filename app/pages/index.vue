@@ -1,4 +1,6 @@
 <script setup lang="ts">
+	import { annotate } from 'rough-notation'
+
 	import homePhoto from '@/common/images/reading-table.jpg'
 	import BaseButton from '@/common/ui/BaseButton.vue'
 	import BaseTextarea from '@/common/ui/BaseTextarea.vue'
@@ -8,7 +10,11 @@
 	const router = useRouter()
 	const sizePercent = computed(() => Math.round(settings.value.size * 100))
 	const motionPreference = matchMedia('(prefers-reduced-motion: reduce)')
+	const heroEmphasis = useTemplateRef('heroEmphasis')
+	const heroAnnotation = shallowRef<ReturnType<typeof annotate>>()
+	const introRevealed = ref(false)
 	const sectionScroll = { frame: 0, restoreManualHistory: false }
+	const revealFrame = shallowRef(0)
 
 	function cancelSectionScroll() {
 		cancelAnimationFrame(sectionScroll.frame)
@@ -74,14 +80,37 @@
 		sectionScroll.frame = requestAnimationFrame(animate)
 	}
 
-	onMounted(() => window.addEventListener('popstate', cancelSectionScroll))
+	onMounted(() => {
+		window.addEventListener('popstate', cancelSectionScroll)
+		revealFrame.value = requestAnimationFrame(() => {
+			introRevealed.value = true
+		})
+	})
 	onBeforeUnmount(() => {
 		window.removeEventListener('popstate', cancelSectionScroll)
+		cancelAnimationFrame(revealFrame.value)
 		cancelSectionScroll()
 		if (sectionScroll.restoreManualHistory) {
 			window.history.scrollRestoration = 'manual'
 		}
 	})
+
+	onMounted(() => {
+		const element = heroEmphasis.value
+		if (!element) return
+
+		heroAnnotation.value = annotate(element, {
+			animate: !motionPreference.matches,
+			animationDuration: 850,
+			color: 'var(--accent)',
+			iterations: 1,
+			padding: [0, 0, 7, 0],
+			strokeWidth: 2,
+			type: 'underline',
+		})
+		heroAnnotation.value.show()
+	})
+	onBeforeUnmount(() => heroAnnotation.value?.remove())
 
 	useHead({
 		meta: [
@@ -98,6 +127,7 @@
 <template>
 	<div
 		class="home"
+		:class="{ 'home--revealed': introRevealed }"
 		@touchstart.passive="cancelSectionScroll"
 		@wheel.passive="cancelSectionScroll"
 	>
@@ -111,7 +141,7 @@
 					class="home__title"
 				>
 					Читайте
-					<em>в своём темпе.</em>
+					<em><span ref="heroEmphasis">в своём темпе.</span></em>
 				</h1>
 
 				<p class="home__description">
@@ -154,6 +184,77 @@
 				alt=""
 				fetchpriority="high"
 			/>
+		</section>
+
+		<section
+			class="home__steps"
+			aria-labelledby="how-it-works"
+		>
+			<div class="home__steps-heading">
+				<h2
+					id="how-it-works"
+					class="home__heading"
+				>
+					Как это работает
+				</h2>
+
+				<p class="home__steps-lead">
+					Настройте текст под себя — и читайте так, как удобно именно вам.
+				</p>
+			</div>
+
+			<ol class="home__steps-list">
+				<li class="home__step">
+					<span
+						class="home__step-number"
+						aria-hidden="true"
+					>
+						1
+					</span>
+
+					<div class="home__step-copy">
+						<h3 class="home__step-title">Выберите текст</h3>
+
+						<p class="home__step-description">
+							Откройте произведение из каталога или вставьте свой текст.
+						</p>
+					</div>
+				</li>
+
+				<li class="home__step">
+					<span
+						class="home__step-number"
+						aria-hidden="true"
+					>
+						2
+					</span>
+
+					<div class="home__step-copy">
+						<h3 class="home__step-title">Настройте отображение</h3>
+
+						<p class="home__step-description">
+							Подберите удобный размер букв, интервалы и ширину строки.
+						</p>
+					</div>
+				</li>
+
+				<li class="home__step">
+					<span
+						class="home__step-number"
+						aria-hidden="true"
+					>
+						3
+					</span>
+
+					<div class="home__step-copy">
+						<h3 class="home__step-title">Читайте в своём темпе</h3>
+
+						<p class="home__step-description">
+							Меняйте настройки прямо во время чтения, когда вам удобно.
+						</p>
+					</div>
+				</li>
+			</ol>
 		</section>
 
 		<CatalogCarousel />
@@ -227,13 +328,10 @@
 
 				<p
 					class="home__sample"
-					:style="{
-						fontSize: `${settings.size}rem`,
-						lineHeight: settings.leading,
-						letterSpacing: `${settings.letterSpacing / 100}em`,
-					}"
+					:style="{ fontSize: `${settings.size}rem` }"
 				>
-					Утром река была совершенно тихой.
+					Утром река была совершенно тихой. На воде лежал лёгкий туман, и
+					дальний берег едва угадывался за камышами.
 				</p>
 
 				<BaseButton
@@ -260,6 +358,41 @@
 			clamp(var(--space-6), 5vw, 3.5rem);
 	}
 
+	@keyframes home-intro-reveal {
+		from {
+			transform: translateY(12px);
+			opacity: 0;
+		}
+
+		to {
+			transform: translateY(0);
+			opacity: 1;
+		}
+	}
+
+	@keyframes home-photo-reveal {
+		from {
+			transform: translateX(12px);
+			opacity: 0;
+		}
+
+		to {
+			transform: translateX(0);
+			opacity: 1;
+		}
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		.home--revealed .home__intro {
+			animation: home-intro-reveal 750ms cubic-bezier(0.2, 0.65, 0.3, 1) both;
+		}
+
+		.home--revealed .home__hero-photo {
+			animation: home-photo-reveal 750ms 120ms cubic-bezier(0.2, 0.65, 0.3, 1)
+				both;
+		}
+	}
+
 	.home__title {
 		font-family: var(--font-family-display);
 		font-size: clamp(2.5rem, 6.25vw, 4.65rem);
@@ -270,6 +403,7 @@
 
 	.home__title em {
 		display: block;
+		position: relative;
 		color: var(--accent);
 		font-weight: inherit;
 	}
@@ -278,6 +412,10 @@
 		max-inline-size: 37ch;
 		margin-block-start: var(--space-4);
 		color: var(--text-muted);
+	}
+
+	.home__intro .home__description {
+		margin-block-start: var(--space-5);
 	}
 
 	.home__actions {
@@ -305,6 +443,71 @@
 		max-inline-size: 64rem;
 		margin-inline: auto;
 		padding: clamp(var(--space-6), 6vw, 4.5rem) var(--space-4);
+	}
+
+	.home__steps {
+		display: grid;
+		grid-template-columns: minmax(12rem, 0.72fr) minmax(0, 1.5fr);
+		align-items: start;
+		gap: clamp(var(--space-5), 6vw, 4.5rem);
+		max-inline-size: 64rem;
+		margin-inline: auto;
+		padding: clamp(var(--space-5), 5vw, 3.5rem) var(--space-4)
+			clamp(var(--space-6), 6vw, 4.5rem);
+	}
+
+	.home__steps-lead {
+		max-inline-size: 30ch;
+		margin-block-start: var(--space-4);
+		color: var(--text-muted);
+	}
+
+	.home__steps-list {
+		display: grid;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.home__step {
+		display: grid;
+		grid-template-columns: 3.5rem minmax(0, 1fr);
+		align-items: baseline;
+		gap: var(--space-4);
+		padding-block: var(--space-4);
+		border-block-start: 1px solid var(--border);
+	}
+
+	.home__step:last-child {
+		border-block-end: 1px solid var(--border);
+	}
+
+	.home__step-number {
+		display: block;
+		color: var(--accent);
+		font-family: var(--font-family-display);
+		font-size: var(--text-xl);
+		font-variant-numeric: oldstyle-nums;
+		line-height: 1;
+	}
+
+	.home__step-copy {
+		display: grid;
+		grid-template-columns: minmax(10rem, 0.85fr) minmax(0, 1fr);
+		align-items: baseline;
+		gap: var(--space-4);
+	}
+
+	.home__step-title {
+		font-family: var(--font-family-display);
+		font-size: var(--text-lg);
+		font-weight: var(--font-weight-regular);
+		line-height: var(--line-height-heading);
+	}
+
+	.home__step-description {
+		color: var(--text-muted);
+		font-size: var(--text-sm);
 	}
 
 	.home__heading {
@@ -376,6 +579,16 @@
 		.home__hero,
 		.home__workbench {
 			grid-template-columns: minmax(0, 1fr);
+		}
+
+		.home__steps {
+			grid-template-columns: minmax(0, 1fr);
+			gap: var(--space-5);
+		}
+
+		.home__step-copy {
+			grid-template-columns: minmax(0, 1fr);
+			gap: var(--space-1);
 		}
 
 		.home__hero-photo {

@@ -108,6 +108,7 @@
 
 	.library__genre {
 		display: inline-flex;
+		position: relative;
 		align-items: center;
 		min-block-size: 44px;
 		padding-inline: var(--space-3);
@@ -120,7 +121,28 @@
 
 	.library__genre:hover {
 		background: var(--surface-hover);
-		text-decoration: underline;
+	}
+
+	.library__genre::after {
+		content: '';
+		position: absolute;
+		block-size: 1px;
+		transform: scaleX(0);
+		transform-origin: center;
+		background: currentColor;
+		inset-block-end: 0.45rem;
+		inset-inline: var(--space-3);
+	}
+
+	.library__genre:hover::after,
+	.library__genre:focus-visible::after {
+		transform: scaleX(1);
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		.library__genre::after {
+			transition: transform 240ms ease-out;
+		}
 	}
 
 	.library__genre:focus-visible {

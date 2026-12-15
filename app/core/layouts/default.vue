@@ -175,8 +175,13 @@
 
 	.layout-header__nav a {
 		display: flex;
+		position: relative;
 		align-items: center;
 		min-block-size: 44px;
+		background-image: linear-gradient(currentColor, currentColor);
+		background-repeat: no-repeat;
+		background-position: center bottom;
+		background-size: 0 1px;
 		color: var(--text);
 		font-size: var(--text-sm);
 		font-weight: 600;
@@ -185,9 +190,8 @@
 
 	.layout-header__nav a:hover,
 	.layout-header__nav a[aria-current='page'] {
+		background-size: 100% 1px;
 		color: var(--accent);
-		text-decoration: underline;
-		text-underline-offset: 0.18em;
 	}
 
 	.layout-header__brand:focus-visible,
@@ -200,15 +204,15 @@
 		display: grid;
 		block-size: max(44px, 2.5rem);
 		inline-size: max(44px, 2.5rem);
-		transition: background-color 240ms ease;
 		border: 1px solid var(--control-border);
 		border-radius: 50%;
-		background: var(--surface);
+		background: var(--icon-control-bg);
 		color: var(--accent);
 		place-items: center;
 	}
 
 	.layout-header__theme:hover {
+		border-color: var(--accent);
 		background: var(--surface-hover);
 	}
 
@@ -220,10 +224,34 @@
 	.layout-header__sun,
 	.layout-header__moon {
 		grid-area: 1 / 1;
-		transition:
-			opacity 240ms ease,
-			transform 240ms ease;
+		color: var(--accent);
 		font-size: var(--text-lg);
+	}
+
+	@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+		.layout-header__nav a {
+			transition:
+				background-size 240ms ease-out,
+				color 180ms ease-out;
+		}
+
+		.layout-header__theme {
+			transition:
+				background-color 180ms ease-out,
+				border-color 180ms ease-out,
+				transform 180ms ease-out;
+		}
+
+		.layout-header__theme:hover {
+			transform: scale(1.04);
+		}
+
+		.layout-header__sun,
+		.layout-header__moon {
+			transition:
+				opacity 240ms ease,
+				transform 240ms ease;
+		}
 	}
 
 	.layout-header__moon,

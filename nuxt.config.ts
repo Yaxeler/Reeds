@@ -1,5 +1,3 @@
-import { script, style } from '@lotva/ples/head'
-
 import { readingCatalog } from './app/modules/reader/constants/catalog'
 
 export default defineNuxtConfig({
@@ -7,13 +5,6 @@ export default defineNuxtConfig({
 
 	// Только клиентский рендеринг, деплой статикой (nuxt generate)
 	ssr: false,
-
-	app: {
-		head: {
-			script: [{ innerHTML: script }],
-			style: [{ innerHTML: style }],
-		},
-	},
 
 	css: ['@/core/assets/styles/main.css'],
 

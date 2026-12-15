@@ -32,7 +32,8 @@ html.dark {
 	/* Background */
 	--bg: light-dark(#f6f0e5, #211a16);
 	--surface: light-dark(#fffaf1, #2d241e);
-	--surface-hover: light-dark(#eee2cf, #3b2e25);
+	--icon-control-bg: light-dark(#f0e4d1, #3a2c23);
+	--surface-hover: light-dark(#e6d4bb, #49372b);
 	--disabled-bg: light-dark(#e9dfd0, #3a3028);
 	--border: light-dark(#dfd0bc, #514237);
 	--control-border: light-dark(#806c58, #8c7865);

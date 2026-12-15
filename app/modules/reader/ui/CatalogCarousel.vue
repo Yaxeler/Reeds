@@ -125,7 +125,12 @@
 	}
 
 	function pauseOnWheel(event: WheelEvent) {
-		if (event.deltaX || event.shiftKey) releaseTrack()
+		const horizontalIntent =
+			Math.abs(event.deltaX) > 4 &&
+			Math.abs(event.deltaX) > Math.abs(event.deltaY)
+		const shiftedVerticalIntent = event.shiftKey && Math.abs(event.deltaY) > 4
+
+		if (horizontalIntent || shiftedVerticalIntent) releaseTrack()
 	}
 
 	function releaseTrack() {
@@ -290,11 +295,17 @@
 						type="button"
 						@click="toggleAutoplay"
 					>
-						<Icon
-							:name="isPlaying ? 'lucide:pause' : 'lucide:play'"
-							mode="svg"
-							aria-hidden="true"
-						/>
+						<Transition
+							name="catalog-carousel-icon"
+							mode="out-in"
+						>
+							<Icon
+								:key="isPlaying ? 'pause' : 'play'"
+								:name="isPlaying ? 'lucide:pause' : 'lucide:play'"
+								mode="svg"
+								aria-hidden="true"
+							/>
+						</Transition>
 					</button>
 
 					<button
@@ -414,13 +425,40 @@
 		inline-size: max(44px, 2.5rem);
 		border: 1px solid var(--control-border);
 		border-radius: 50%;
-		background: var(--surface);
+		background: var(--icon-control-bg);
 		color: var(--accent);
 		place-items: center;
 	}
 
 	.catalog-carousel__control:hover {
-		background: var(--bg);
+		border-color: var(--accent);
+		background: var(--surface-hover);
+	}
+
+	@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+		.catalog-carousel__control {
+			transition:
+				background-color 180ms ease-out,
+				border-color 180ms ease-out,
+				transform 180ms ease-out;
+		}
+
+		.catalog-carousel__control:hover {
+			transform: scale(1.04);
+		}
+
+		.catalog-carousel-icon-enter-active,
+		.catalog-carousel-icon-leave-active {
+			transition:
+				opacity 120ms ease-out,
+				transform 120ms ease-out;
+		}
+
+		.catalog-carousel-icon-enter-from,
+		.catalog-carousel-icon-leave-to {
+			transform: scale(0.75);
+			opacity: 0;
+		}
 	}
 
 	.catalog-carousel__control:focus-visible {

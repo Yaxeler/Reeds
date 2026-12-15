@@ -49,7 +49,7 @@
 		border-radius: var(--radius-control);
 		background: var(--surface);
 		color: var(--text);
-		resize: vertical;
+		resize: none;
 	}
 
 	.base-textarea__input::placeholder {

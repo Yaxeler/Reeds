@@ -166,7 +166,7 @@
 		padding-block-end: 0.08em;
 		background-image: linear-gradient(currentColor, currentColor);
 		background-repeat: no-repeat;
-		background-position: left bottom;
+		background-position: center bottom;
 		background-size: 0% 1px;
 		box-decoration-break: clone;
 	}
@@ -195,11 +195,8 @@
 	}
 
 	.catalog-card__link:focus-visible .catalog-card__title-text {
-		transition: none;
-		background-size: 0% 1px;
+		background-size: 100% 1px;
 		color: var(--accent);
-		text-decoration: underline;
-		text-underline-offset: 0.15em;
 	}
 
 	.catalog-card__description {

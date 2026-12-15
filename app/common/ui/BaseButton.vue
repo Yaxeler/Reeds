@@ -29,9 +29,6 @@
 		min-block-size: max(44px, 2.5rem);
 		max-inline-size: 100%;
 		padding: var(--space-2) var(--space-4);
-		transition:
-			background-color 420ms ease-in-out,
-			border-color 420ms ease-in-out;
 		border: 1px solid transparent;
 		border-radius: var(--radius-control);
 		color: var(--accent);
@@ -63,6 +60,23 @@
 	.base-button--outline:hover,
 	.base-button--ghost:hover {
 		background: var(--surface-hover);
+	}
+
+	.base-button--outline:hover {
+		border-color: var(--accent);
+	}
+
+	@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+		.base-button {
+			transition:
+				background-color 180ms ease-out,
+				border-color 180ms ease-out,
+				transform 180ms ease-out;
+		}
+
+		.base-button:where(:not(:disabled)):hover {
+			transform: translateY(-1px);
+		}
 	}
 
 	.base-button:focus-visible {
