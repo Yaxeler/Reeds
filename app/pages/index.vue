@@ -145,8 +145,13 @@
 				</h1>
 
 				<p class="home__description">
-					Откройте текст из каталога или вставьте свой. Настройте размер букв,
-					интервалы и ширину строки так, как вам удобно.
+					Reeds создан для людей с дислексией, слабым зрением или трудностями с
+					концентрацией при чтении.
+				</p>
+
+				<p class="home__description">
+					Выберите книгу из каталога или вставьте свой текст. Настройте размер
+					букв, интервалы и ширину строки.
 				</p>
 
 				<div class="home__actions">
@@ -414,8 +419,12 @@
 		color: var(--text-muted);
 	}
 
-	.home__intro .home__description {
+	.home__title + .home__description {
 		margin-block-start: var(--space-5);
+	}
+
+	.home__description + .home__description {
+		margin-block-start: var(--space-3);
 	}
 
 	.home__actions {
@@ -472,7 +481,7 @@
 	.home__step {
 		display: grid;
 		grid-template-columns: 3.5rem minmax(0, 1fr);
-		align-items: baseline;
+		align-items: center;
 		gap: var(--space-4);
 		padding-block: var(--space-4);
 		border-block-start: 1px solid var(--border);
@@ -482,27 +491,24 @@
 		border-block-end: 1px solid var(--border);
 	}
 
-	.home__step-number {
-		display: block;
-		color: var(--accent);
-		font-family: var(--font-family-display);
-		font-size: var(--text-xl);
-		font-variant-numeric: oldstyle-nums;
-		line-height: 1;
-	}
-
-	.home__step-copy {
-		display: grid;
-		grid-template-columns: minmax(10rem, 0.85fr) minmax(0, 1fr);
-		align-items: baseline;
-		gap: var(--space-4);
-	}
-
+	.home__step-number,
 	.home__step-title {
 		font-family: var(--font-family-display);
 		font-size: var(--text-lg);
 		font-weight: var(--font-weight-regular);
 		line-height: var(--line-height-heading);
+	}
+
+	.home__step-number {
+		color: var(--accent);
+		font-variant-numeric: lining-nums;
+	}
+
+	.home__step-copy {
+		display: grid;
+		grid-template-columns: minmax(10rem, 0.85fr) minmax(0, 1fr);
+		align-items: center;
+		gap: var(--space-4);
 	}
 
 	.home__step-description {
