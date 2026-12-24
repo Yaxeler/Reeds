@@ -1,4 +1,5 @@
 import type { ReadingDocument } from '@/modules/reader/utils/readingDatabase'
+import type { ParsedReadingFile } from '@/modules/reader/utils/readingFile'
 
 import { useReadingSettings } from '@/modules/reader/composables/useReadingSettings'
 import {
@@ -19,6 +20,17 @@ export const exampleDocument = {
 	title: 'Утро у реки',
 }
 const personalDocumentKey = 'current'
+const fileDocumentKey = 'file'
+
+export async function restoreOpenedFile() {
+	const { fileDocument, fileStorageFailed } = useReadingSession()
+	if (fileDocument.value) return
+	try {
+		fileDocument.value = (await readingDocuments.get(fileDocumentKey)) ?? null
+	} catch {
+		fileStorageFailed.value = true
+	}
+}
 
 export async function restorePersonalDocument() {
 	const { document, documentStorageFailed, draft } = useReadingSession()
@@ -39,6 +51,11 @@ export function useReadingSession() {
 		'reading-document',
 		() => null,
 	)
+	const fileDocument = useState<null | ReadingDocument>(
+		'reading-file',
+		() => null,
+	)
+	const fileStorageFailed = useState('reading-file-storage-failed', () => false)
 	const openingDraft = ref(false)
 	const documentStorageFailed = useState(
 		'reading-document-storage-failed',
@@ -50,29 +67,15 @@ export function useReadingSession() {
 		const text = draft.value.trim()
 		if (!text || openingDraft.value) return
 		openingDraft.value = true
-		const opened =
-			document.value?.text === text
-				? document.value
-				: {
-						id: `personal:${crypto.getRandomValues(new Uint32Array(4)).join('-')}`,
-						text,
-						title: 'Ваш текст',
-					}
+		const opened = matchingDocument(
+			document.value,
+			{ text, title: 'Ваш текст' },
+			'personal',
+		)
 		document.value = opened
 
 		try {
-			await readingDatabase.transaction(
-				'rw',
-				readingDocuments,
-				readingPositions,
-				async () => {
-					const previous = await readingDocuments.get(personalDocumentKey)
-					await readingDocuments.put(opened, personalDocumentKey)
-					if (previous && previous.id !== opened.id) {
-						await readingPositions.delete(previous.id)
-					}
-				},
-			)
+			await saveDocument(personalDocumentKey, opened)
 			documentStorageFailed.value = false
 		} catch {
 			documentStorageFailed.value = true
@@ -85,18 +88,72 @@ export function useReadingSession() {
 		}
 	}
 
+	async function openFile(
+		file: ParsedReadingFile,
+		filename: string,
+		signal: AbortSignal,
+	) {
+		const title =
+			filename.replace(/\.(?:docx|pdf|txt)$/iu, '').trim() || 'Открытый файл'
+		const opened = matchingDocument(
+			fileDocument.value,
+			{ ...file, title },
+			'file',
+		)
+		fileDocument.value = opened
+		try {
+			await saveDocument(fileDocumentKey, opened)
+			fileStorageFailed.value = false
+		} catch {
+			fileStorageFailed.value = true
+		}
+		if (!signal.aborted) {
+			await navigateTo({ path: '/read', query: { file: '1' } })
+		}
+	}
+
 	return {
 		document,
 		documentStorageFailed,
 		draft,
+		fileDocument,
+		fileStorageFailed,
 		openDraft,
 		openExample,
+		openFile,
 		openingDraft,
 		settings,
 		settingsStorageMessage,
 	}
 }
 
+function matchingDocument(
+	current: null | ReadingDocument,
+	next: Omit<ReadingDocument, 'id'>,
+	source: string,
+): ReadingDocument {
+	if (current?.text === next.text && current.title === next.title) {
+		return current
+	}
+	const id = `${source}:${crypto.getRandomValues(new Uint32Array(4)).join('-')}`
+	return { ...next, id }
+}
+
 function openExample() {
 	return navigateTo({ path: '/read', query: { example: '1' } })
+}
+
+async function saveDocument(key: string, opened: ReadingDocument) {
+	await readingDatabase.transaction(
+		'rw',
+		readingDocuments,
+		readingPositions,
+		async () => {
+			const previous = await readingDocuments.get(key)
+			await readingDocuments.put(opened, key)
+			if (previous && previous.id !== opened.id) {
+				await readingPositions.delete(previous.id)
+			}
+		},
+	)
 }

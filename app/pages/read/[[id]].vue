@@ -5,11 +5,15 @@
 		CollapsibleTrigger,
 	} from 'reka-ui'
 
+	import type { ReadingDocument } from '@/modules/reader'
+
 	import BaseButton from '@/common/ui/BaseButton.vue'
 	import {
 		exampleDocument,
 		loadCatalogText,
 		readingCatalog,
+		restoreOpenedFile,
+		TextFilePicker,
 		useReadingProgress,
 		useReadingSession,
 	} from '@/modules/reader'
@@ -25,6 +29,8 @@
 	const {
 		document: pastedDocument,
 		documentStorageFailed,
+		fileDocument,
+		fileStorageFailed,
 		settings,
 		settingsStorageMessage,
 	} = useReadingSession()
@@ -32,14 +38,21 @@
 	const catalogWork = computed(() =>
 		readingCatalog.find(({ id }) => id === route.params.id),
 	)
-	const { data: catalogText, status } = await useAsyncData(
-		() => `catalog-text:${catalogWork.value?.id ?? ''}`,
-		() =>
-			catalogWork.value
-				? loadCatalogText(catalogWork.value.id)
-				: Promise.resolve(''),
+	const [{ data: catalogText, status }] = await Promise.all([
+		useAsyncData(
+			() => `catalog-text:${catalogWork.value?.id ?? ''}`,
+			() =>
+				catalogWork.value
+					? loadCatalogText(catalogWork.value.id)
+					: Promise.resolve(''),
+		),
+		restoreOpenedFile(),
+	])
+	const isFileRoute = computed(
+		() => !route.params.id && route.query.file === '1',
 	)
-	const document = computed(() => {
+	const document = computed<null | ReadingDocument>(() => {
+		if (isFileRoute.value) return fileDocument.value
 		if (!route.params.id) {
 			return route.query.example === '1'
 				? exampleDocument
@@ -53,15 +66,27 @@
 	const documentId = computed(() => document.value?.id)
 	const article = useTemplateRef<HTMLElement>('article')
 	const heading = useTemplateRef<HTMLElement>('heading')
-	const { progressStorageFailed } = useReadingProgress(
+	const pageCount = computed(() => document.value?.pageStarts?.length ?? 1)
+	const { goToPage, page, progressStorageFailed } = useReadingProgress(
 		documentId,
 		article,
+		pageCount,
 		isPageReload,
 	)
 	const settingsOpen = ref(false)
-	const paragraphs = computed(
-		() => document.value?.text.split(/\r?\n(?:[^\S\r\n]*\r?\n)+/) ?? [],
-	)
+	const paragraphs = computed(() => {
+		const current = document.value
+		if (!current) return []
+		const text = current.pageStarts
+			? current.text
+					.slice(
+						current.pageStarts[page.value],
+						current.pageStarts[page.value + 1],
+					)
+					.trim()
+			: current.text
+		return text.split(/\r?\n(?:[^\S\r\n]*\r?\n)+/)
+	})
 	const readerStyle = computed(() => ({
 		'--reader-leading': settings.value.leading,
 		'--reader-letter-spacing': `${settings.value.letterSpacing / 100}em`,
@@ -70,6 +95,11 @@
 	}))
 
 	useHead(() => ({ title: `${document.value?.title ?? 'Читалка'} — Reeds` }))
+
+	function turnPage(next: number, event: MouseEvent) {
+		goToPage(next)
+		if (event.detail === 0) heading.value?.focus({ preventScroll: true })
+	}
 
 	onMounted(() => {
 		if (!document.value) window.scrollTo({ behavior: 'instant', top: 0 })
@@ -96,15 +126,19 @@
 			{{ document?.title ?? 'Читалка' }}
 		</h1>
 
-		<template v-if="document">
-			<p
-				v-if="catalogWork"
-				class="reader__author"
-			>
-				{{ catalogWork.author }}
-			</p>
+		<p
+			v-if="catalogWork && document"
+			class="reader__author"
+		>
+			{{ catalogWork.author }}
+		</p>
 
+		<aside
+			class="reader__sidebar"
+			aria-label="Инструменты чтения"
+		>
 			<CollapsibleRoot
+				v-if="document"
 				v-model:open="settingsOpen"
 				class="reader__settings"
 			>
@@ -205,9 +239,30 @@
 				</CollapsibleContent>
 			</CollapsibleRoot>
 
+			<div class="reader__file">
+				<TextFilePicker />
+
+				<NuxtLink
+					v-if="fileDocument && !isFileRoute"
+					:to="{ path: '/read', query: { file: '1' } }"
+				>
+					Последний открытый файл
+				</NuxtLink>
+			</div>
+		</aside>
+
+		<template v-if="document">
 			<div class="reader__content">
 				<p
-					v-if="documentStorageFailed && document === pastedDocument"
+					v-if="fileStorageFailed && isFileRoute"
+					role="status"
+				>
+					Чтобы сохранить этот файл, проверьте настройки хранилища или
+					освободите место в браузере.
+				</p>
+
+				<p
+					v-else-if="documentStorageFailed && document === pastedDocument"
 					role="status"
 				>
 					Чтобы сохранить этот текст, разрешите браузеру хранить данные сайта.
@@ -235,6 +290,32 @@
 						{{ paragraph }}
 					</p>
 				</article>
+
+				<nav
+					v-if="pageCount > 1"
+					class="reader__pagination"
+					aria-label="Страницы файла"
+				>
+					<BaseButton
+						variant="outline"
+						type="button"
+						:disabled="page === 0"
+						@click="turnPage(page - 1, $event)"
+					>
+						Назад
+					</BaseButton>
+
+					<span role="status">Страница {{ page + 1 }} из {{ pageCount }}</span>
+
+					<BaseButton
+						variant="outline"
+						type="button"
+						:disabled="page + 1 === pageCount"
+						@click="turnPage(page + 1, $event)"
+					>
+						Дальше
+					</BaseButton>
+				</nav>
 			</div>
 
 			<div class="reader__back">
@@ -267,7 +348,7 @@
 				Текст не найден. Выберите произведение в каталоге на главной.
 			</p>
 
-			<p v-else>Вставьте свой текст или откройте пример на главной.</p>
+			<p v-else>Откройте файл или вставьте свой текст на главной.</p>
 
 			<NuxtLink :to="route.params.id ? '/catalog' : '/'">
 				{{ route.params.id ? 'К каталогу' : 'На главную' }}
@@ -279,7 +360,7 @@
 <style scoped>
 	.reader {
 		display: grid;
-		grid-template-areas: 'title settings' 'author settings' 'article settings' 'back settings';
+		grid-template-areas: 'title sidebar' 'author sidebar' 'article sidebar' 'back sidebar';
 		grid-template-columns: minmax(0, 1fr) minmax(12rem, 15rem);
 		align-items: start;
 		max-inline-size: 60rem;
@@ -299,8 +380,20 @@
 		color: var(--text-muted);
 	}
 
+	.reader__sidebar {
+		display: grid;
+		grid-area: sidebar;
+		gap: var(--space-3);
+		min-inline-size: 0;
+	}
+
+	.reader__file {
+		display: grid;
+		justify-items: start;
+		gap: var(--space-2);
+	}
+
 	.reader__settings {
-		grid-area: settings;
 		min-inline-size: 0;
 		border: 1px solid var(--border);
 		border-radius: var(--radius-panel);
@@ -427,6 +520,14 @@
 		margin-block-start: 1em;
 	}
 
+	.reader__pagination {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-2);
+		margin-block-start: var(--space-4);
+	}
+
 	.reader__back {
 		display: flex;
 		grid-area: back;
@@ -439,13 +540,14 @@
 		grid-template: none / minmax(0, 1fr);
 	}
 
-	.reader--empty .reader__title {
+	.reader--empty .reader__title,
+	.reader--empty .reader__sidebar {
 		grid-area: auto;
 	}
 
 	@media (width <= 42rem) {
 		.reader {
-			grid-template-areas: 'title' 'author' 'settings' 'article' 'back';
+			grid-template-areas: 'title' 'author' 'sidebar' 'article' 'back';
 			grid-template-columns: minmax(0, 1fr);
 		}
 

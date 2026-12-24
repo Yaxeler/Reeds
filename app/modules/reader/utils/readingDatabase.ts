@@ -2,12 +2,14 @@ import Dexie from 'dexie'
 
 export interface ReadingDocument {
 	id: string
+	pageStarts?: number[]
 	text: string
 	title: string
 }
 
 export interface ReadingPosition {
 	offset: number
+	page?: number
 	paragraph: number
 }
 

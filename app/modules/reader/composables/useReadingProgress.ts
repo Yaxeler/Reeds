@@ -9,10 +9,21 @@ const readingLine = 24
 export function useReadingProgress(
 	documentId: Ref<string | undefined>,
 	article: Readonly<Ref<HTMLElement | null>>,
+	pageCount: Readonly<Ref<number>>,
 	isPageReload: boolean,
 ) {
 	const progressStorageFailed = ref(false)
+	const page = ref(0)
+	const navigatePage = shallowRef<(next: number) => void>()
 	let initialReload = isPageReload
+
+	watch(
+		documentId,
+		() => {
+			page.value = 0
+		},
+		{ flush: 'sync' },
+	)
 
 	watch(
 		[documentId, article],
@@ -57,10 +68,12 @@ export function useReadingProgress(
 				if (!element?.children.length) return
 				enteredArticle ||= element.getBoundingClientRect().top <= readingLine
 				if (!enteredArticle) return
-				const position = getPosition(element)
+				const position = getPosition(element, page.value)
 				if (!position) return
 				if (
-					position.paragraph === latest?.paragraph &&
+					latest &&
+					position.page === (latest.page ?? 0) &&
+					position.paragraph === latest.paragraph &&
 					position.offset === latest.offset
 				) {
 					return
@@ -87,6 +100,7 @@ export function useReadingProgress(
 
 			onCleanup(() => {
 				active = false
+				navigatePage.value = undefined
 				restoration.abort()
 				cancelAnimationFrame(frame)
 				void save()
@@ -95,17 +109,30 @@ export function useReadingProgress(
 				window.document.removeEventListener('visibilitychange', saveWhenHidden)
 			})
 
+			navigatePage.value = (next) => {
+				if (next < 0 || next >= pageCount.value || next === page.value) return
+				restoration.abort()
+				cancelAnimationFrame(frame)
+				frame = 0
+				enteredArticle = false
+				page.value = next
+				latest = pending = { offset: 0, page: next, paragraph: 0 }
+				void save()
+				void nextTick(() => {
+					if (active) window.scrollTo({ behavior: 'instant', top: 0 })
+				})
+			}
+
 			try {
-				latest = await readingPositions.get(id)
+				const saved = await readingPositions.get(id)
+				if (!restoration.signal.aborted) latest = saved
 			} catch {
 				if (active) progressStorageFailed.value = true
 			}
 
-			if (
-				latest &&
-				!restoration.signal.aborted &&
-				(latest.paragraph || latest.offset)
-			) {
+			if (latest && !restoration.signal.aborted) {
+				page.value = Math.min(latest.page ?? 0, pageCount.value - 1)
+				await nextTick()
 				await new Promise<void>((resolve) =>
 					requestAnimationFrame(() => resolve()),
 				)
@@ -113,6 +140,7 @@ export function useReadingProgress(
 				if (
 					!restoration.signal.aborted &&
 					paragraph instanceof HTMLElement &&
+					(latest.paragraph || latest.offset) &&
 					(!reloading || window.scrollY === 0)
 				) {
 					await restorePosition(
@@ -133,10 +161,17 @@ export function useReadingProgress(
 		{ flush: 'post' },
 	)
 
-	return { progressStorageFailed }
+	function goToPage(next: number) {
+		navigatePage.value?.(next)
+	}
+
+	return { goToPage, page, progressStorageFailed }
 }
 
-function getPosition(article: HTMLElement): ReadingPosition | undefined {
+function getPosition(
+	article: HTMLElement,
+	page: number,
+): ReadingPosition | undefined {
 	const paragraphs = article.children
 	let first = 0
 	let last = paragraphs.length - 1
@@ -155,6 +190,7 @@ function getPosition(article: HTMLElement): ReadingPosition | undefined {
 	const fraction = (readingLine - bounds.top) / Math.max(1, bounds.height)
 	return {
 		offset: Math.min(0.99, Math.max(0, Math.round(fraction * 100) / 100)),
+		page,
 		paragraph: first,
 	}
 }
