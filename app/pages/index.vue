@@ -6,8 +6,15 @@
 	import BaseTextarea from '@/common/ui/BaseTextarea.vue'
 	import { CatalogCarousel, useReadingSession } from '@/modules/reader'
 
-	const { draft, openDraft, openExample, settings, settingsStorageMessage } =
-		useReadingSession()
+	const {
+		document: savedDocument,
+		draft,
+		openDraft,
+		openExample,
+		openingDraft,
+		settings,
+		settingsStorageMessage,
+	} = useReadingSession()
 	const router = useRouter()
 	const sizePercent = computed(() => Math.round(settings.value.size * 100))
 	const motionPreference = matchMedia('(prefers-reduced-motion: reduce)')
@@ -279,8 +286,8 @@
 				</h2>
 
 				<p class="home__description">
-					Вставьте отрывок книги, статьи или учебника. Текст остаётся в вашем
-					браузере.
+					Вставьте отрывок книги, статьи или учебника. В этом браузере
+					сохранится последний текст, который вы открыли из этой формы.
 				</p>
 
 				<form
@@ -297,10 +304,14 @@
 					/>
 
 					<BaseButton
-						:disabled="!draft.trim()"
+						:disabled="!draft.trim() || openingDraft"
 						type="submit"
 					>
-						Начать чтение
+						{{
+							draft.trim() === savedDocument?.text
+								? 'Открыть сохранённый текст'
+								: 'Начать чтение'
+						}}
 						<Icon
 							name="lucide:arrow-right"
 							mode="svg"
@@ -348,6 +359,7 @@
 				</p>
 
 				<BaseButton
+					:disabled="openingDraft"
 					variant="outline"
 					type="button"
 					@click="openExample"

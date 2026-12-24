@@ -1,3 +1,8 @@
-import { restoreReadingSettings } from '@/modules/reader'
+import {
+	restorePersonalDocument,
+	restoreReadingSettings,
+} from '@/modules/reader'
 
-export default defineNuxtPlugin(restoreReadingSettings)
+export default defineNuxtPlugin(async () => {
+	await Promise.all([restoreReadingSettings(), restorePersonalDocument()])
+})

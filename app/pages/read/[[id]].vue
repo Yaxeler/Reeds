@@ -7,13 +7,24 @@
 
 	import BaseButton from '@/common/ui/BaseButton.vue'
 	import {
+		exampleDocument,
 		loadCatalogText,
 		readingCatalog,
+		useReadingProgress,
 		useReadingSession,
 	} from '@/modules/reader'
 
+	definePageMeta({ scrollToTop: false })
+
+	const navigation = performance.getEntriesByType('navigation')[0]
+	const isPageReload =
+		useNuxtApp().isHydrating === true &&
+		navigation instanceof PerformanceNavigationTiming &&
+		navigation.type === 'reload'
+
 	const {
 		document: pastedDocument,
+		documentStorageFailed,
 		settings,
 		settingsStorageMessage,
 	} = useReadingSession()
@@ -29,13 +40,24 @@
 				: Promise.resolve(''),
 	)
 	const document = computed(() => {
-		if (!route.params.id) return pastedDocument.value
+		if (!route.params.id) {
+			return route.query.example === '1'
+				? exampleDocument
+				: pastedDocument.value
+		}
 		const work = catalogWork.value
 		return work && catalogText.value
-			? { text: catalogText.value, title: work.title }
+			? { id: `catalog:${work.id}`, text: catalogText.value, title: work.title }
 			: null
 	})
-	const heading = useTemplateRef('heading')
+	const documentId = computed(() => document.value?.id)
+	const article = useTemplateRef<HTMLElement>('article')
+	const heading = useTemplateRef<HTMLElement>('heading')
+	const { progressStorageFailed } = useReadingProgress(
+		documentId,
+		article,
+		isPageReload,
+	)
 	const settingsOpen = ref(false)
 	const paragraphs = computed(
 		() => document.value?.text.split(/\r?\n(?:[^\S\r\n]*\r?\n)+/) ?? [],
@@ -50,7 +72,10 @@
 	useHead(() => ({ title: `${document.value?.title ?? 'Читалка'} — Reeds` }))
 
 	onMounted(() => {
+		if (!document.value) window.scrollTo({ behavior: 'instant', top: 0 })
 		settingsOpen.value = matchMedia('(width > 42rem)').matches
+		if (isPageReload) return
+
 		const frame = requestAnimationFrame(() =>
 			heading.value?.focus({ preventScroll: true }),
 		)
@@ -180,19 +205,37 @@
 				</CollapsibleContent>
 			</CollapsibleRoot>
 
-			<article
-				class="reader__article"
-				:style="readerStyle"
-				aria-label="Текст для чтения"
-			>
+			<div class="reader__content">
 				<p
-					v-for="(paragraph, index) in paragraphs"
-					:key="index"
-					class="reader__paragraph"
+					v-if="documentStorageFailed && document === pastedDocument"
+					role="status"
 				>
-					{{ paragraph }}
+					Чтобы сохранить этот текст, разрешите браузеру хранить данные сайта.
 				</p>
-			</article>
+
+				<p
+					v-else-if="progressStorageFailed"
+					role="status"
+				>
+					Чтобы сохранить место чтения, разрешите браузеру хранить данные сайта.
+				</p>
+
+				<article
+					:key="document.id"
+					ref="article"
+					class="reader__article"
+					:style="readerStyle"
+					aria-label="Текст для чтения"
+				>
+					<p
+						v-for="(paragraph, index) in paragraphs"
+						:key="index"
+						class="reader__paragraph"
+					>
+						{{ paragraph }}
+					</p>
+				</article>
+			</div>
 
 			<div class="reader__back">
 				<BaseButton
@@ -366,9 +409,12 @@
 		accent-color: var(--accent);
 	}
 
-	.reader__article {
+	.reader__content {
 		grid-area: article;
 		min-inline-size: 0;
+	}
+
+	.reader__article {
 		max-inline-size: var(--reader-width);
 		font-size: var(--reader-size);
 		letter-spacing: var(--reader-letter-spacing);

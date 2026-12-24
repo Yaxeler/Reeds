@@ -1,4 +1,7 @@
+export { useReadingProgress } from '@/modules/reader/composables/useReadingProgress'
 export { useReadingSession } from '@/modules/reader/composables/useReadingSession'
+export { exampleDocument } from '@/modules/reader/composables/useReadingSession'
+export { restorePersonalDocument } from '@/modules/reader/composables/useReadingSession'
 export { restoreReadingSettings } from '@/modules/reader/composables/useReadingSettings'
 export { readingCatalog } from '@/modules/reader/constants/catalog'
 export { catalogGenres } from '@/modules/reader/constants/catalog'

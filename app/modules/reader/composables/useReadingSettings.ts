@@ -1,4 +1,4 @@
-import Dexie from 'dexie'
+import { readingDatabase } from '@/modules/reader/utils/readingDatabase'
 
 const defaultSettings = {
 	leading: 1.6,
@@ -9,9 +9,7 @@ const defaultSettings = {
 
 export async function restoreReadingSettings() {
 	const { settings, settingsStorageFailed } = useReadingSettings()
-	const database = new Dexie('reeds')
-	database.version(1).stores({ readingSettings: '' })
-	const table = database.table<typeof defaultSettings, string>(
+	const table = readingDatabase.table<typeof defaultSettings, string>(
 		'readingSettings',
 	)
 	const key = 'default'
