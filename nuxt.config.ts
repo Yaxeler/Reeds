@@ -15,6 +15,8 @@ export default defineNuxtConfig({
 		layouts: '~~/app/core/layouts',
 	},
 
+	plugins: ['@/core/plugins/readingSettings.client'],
+
 	icon: {
 		clientBundle: {
 			icons: [

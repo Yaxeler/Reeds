@@ -6,7 +6,8 @@
 	import BaseTextarea from '@/common/ui/BaseTextarea.vue'
 	import { CatalogCarousel, useReadingSession } from '@/modules/reader'
 
-	const { draft, openDraft, openExample, settings } = useReadingSession()
+	const { draft, openDraft, openExample, settings, settingsStorageMessage } =
+		useReadingSession()
 	const router = useRouter()
 	const sizePercent = computed(() => Math.round(settings.value.size * 100))
 	const motionPreference = matchMedia('(prefers-reduced-motion: reduce)')
@@ -330,6 +331,13 @@
 					step="0.125"
 					type="range"
 				/>
+
+				<p
+					v-if="settingsStorageMessage"
+					role="status"
+				>
+					{{ settingsStorageMessage }}
+				</p>
 
 				<p
 					class="home__sample"

@@ -1,3 +1,5 @@
+import { useReadingSettings } from '@/modules/reader/composables/useReadingSettings'
+
 const sample = [
 	'Утром река была совершенно тихой. На воде лежал лёгкий туман, и дальний берег едва угадывался за камышами. Я остановился у тропинки и услышал, как под ногами шелестит сухая трава.',
 	'Когда поднялось солнце, туман начал рассеиваться. Над самой водой пролетела птица, и по зеркальной поверхности разошлись тонкие круги.',
@@ -10,12 +12,7 @@ export function useReadingSession() {
 		'reading-document',
 		() => null,
 	)
-	const settings = useState('reading-settings', () => ({
-		leading: 1.6,
-		letterSpacing: 0,
-		lineWidth: 54,
-		size: 1.125,
-	}))
+	const { settings, settingsStorageMessage } = useReadingSettings()
 
 	function openDraft() {
 		const text = draft.value.trim()
@@ -30,5 +27,12 @@ export function useReadingSession() {
 		return navigateTo('/read')
 	}
 
-	return { document, draft, openDraft, openExample, settings }
+	return {
+		document,
+		draft,
+		openDraft,
+		openExample,
+		settings,
+		settingsStorageMessage,
+	}
 }

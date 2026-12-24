@@ -1,4 +1,5 @@
 export { useReadingSession } from '@/modules/reader/composables/useReadingSession'
+export { restoreReadingSettings } from '@/modules/reader/composables/useReadingSettings'
 export { readingCatalog } from '@/modules/reader/constants/catalog'
 export { catalogGenres } from '@/modules/reader/constants/catalog'
 export { default as CatalogCard } from '@/modules/reader/ui/CatalogCard.vue'

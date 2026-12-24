@@ -12,7 +12,11 @@
 		useReadingSession,
 	} from '@/modules/reader'
 
-	const { document: pastedDocument, settings } = useReadingSession()
+	const {
+		document: pastedDocument,
+		settings,
+		settingsStorageMessage,
+	} = useReadingSession()
 	const route = useRoute()
 	const catalogWork = computed(() =>
 		readingCatalog.find(({ id }) => id === route.params.id),
@@ -99,6 +103,13 @@
 
 				<CollapsibleContent class="reader__settings-content">
 					<div class="reader__controls">
+						<p
+							v-if="settingsStorageMessage"
+							role="status"
+						>
+							{{ settingsStorageMessage }}
+						</p>
+
 						<div class="reader__control">
 							<label for="reader-size">Размер текста</label>
 
