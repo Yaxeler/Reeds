@@ -16,13 +16,20 @@
 		ReadingNumberControl,
 		readingSettingLimits,
 		readingStyle,
-		restoreOpenedFile,
 		TextFilePicker,
 		useReadingProgress,
 		useReadingSession,
 	} from '@/modules/reader'
 
-	definePageMeta({ scrollToTop: false })
+	definePageMeta({
+		key: (route) => {
+			if (route.params.id) return route.path
+			if (route.query.file === '1') return route.path + '?file=1'
+			if (route.query.example === '1') return route.path + '?example=1'
+			return route.path
+		},
+		scrollToTop: false,
+	})
 
 	const navigation = performance.getEntriesByType('navigation')[0]
 	const isPageReload =
@@ -35,6 +42,9 @@
 		documentStorageFailed,
 		fileDocument,
 		fileStorageFailed,
+		hasSavedFile,
+		restoreOpenedFile,
+		restorePersonalDocument,
 		settings,
 		settingsStorageMessage,
 	} = useReadingSession()
@@ -42,21 +52,21 @@
 	const catalogWork = computed(() =>
 		readingCatalog.find(({ id }) => id === route.params.id),
 	)
-	const [{ data: catalogText, status }] = await Promise.all([
-		useAsyncData(
-			() => `catalog-text:${catalogWork.value?.id ?? ''}`,
-			() =>
-				catalogWork.value
-					? loadCatalogText(catalogWork.value.id)
-					: Promise.resolve(''),
-		),
-		restoreOpenedFile(),
-	])
-	const isFileRoute = computed(
-		() => !route.params.id && route.query.file === '1',
+	const isFileRoute = !route.params.id && route.query.file === '1'
+	const { data: catalogText, status } = await useAsyncData(
+		() => `catalog-text:${catalogWork.value?.id ?? ''}`,
+		() =>
+			catalogWork.value
+				? loadCatalogText(catalogWork.value.id)
+				: Promise.resolve(''),
 	)
+	if (isFileRoute) await restoreOpenedFile()
+	else if (!route.params.id && route.query.example !== '1') {
+		await restorePersonalDocument()
+	}
+	const savedFileAvailable = ref(false)
 	const document = computed<null | ReadingDocument>(() => {
-		if (isFileRoute.value) return fileDocument.value
+		if (isFileRoute) return fileDocument.value
 		if (!route.params.id) {
 			return route.query.example === '1'
 				? exampleDocument
@@ -94,7 +104,7 @@
 	const readerStyle = computed(() => readingStyle(settings.value))
 	const setupLocation = computed(() => {
 		let returnTo = route.path.replace(/\/$/u, '')
-		if (isFileRoute.value) {
+		if (isFileRoute) {
 			returnTo += '?file=1'
 		} else if (!route.params.id && route.query.example === '1') {
 			returnTo += '?example=1'
@@ -110,6 +120,11 @@
 	}
 
 	onMounted(() => {
+		if (!isFileRoute && !fileDocument.value) {
+			void hasSavedFile().then((exists) => {
+				savedFileAvailable.value = exists
+			})
+		}
 		if (!document.value) window.scrollTo({ behavior: 'instant', top: 0 })
 		settingsOpen.value = matchMedia('(width > 42rem)').matches
 		if (isPageReload) return
@@ -235,7 +250,7 @@
 				<TextFilePicker />
 
 				<NuxtLink
-					v-if="fileDocument && !isFileRoute"
+					v-if="!isFileRoute && (fileDocument || savedFileAvailable)"
 					:to="{ path: '/read', query: { file: '1' } }"
 				>
 					Последний открытый файл

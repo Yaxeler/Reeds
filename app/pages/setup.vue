@@ -32,9 +32,10 @@
 			? destination
 			: '/'
 	})
-	const steps = matchMedia('(width > 42rem)').matches
-		? [...setupSteps, widthStep]
-		: setupSteps
+	const wideScreen = matchMedia('(width > 42rem)')
+	const wide = ref(wideScreen.matches)
+	const allSteps = [...setupSteps, widthStep]
+	const steps = computed(() => (wide.value ? allSteps : setupSteps))
 	const index = ref(0)
 	const decisions = shallowRef<(null | SetupValue)[]>([])
 	const title = useTemplateRef<HTMLElement>('title')
@@ -42,7 +43,7 @@
 	const stepHeading = useTemplateRef<HTMLElement>('stepHeading')
 	const isApplying = ref(false)
 	const saveAttempted = ref(false)
-	const step = computed(() => steps[index.value])
+	const step = computed(() => steps.value[index.value])
 	const passage = computed(() => {
 		if (step.value?.setting === 'lineWidth') {
 			return 'К вечеру туман рассеялся, и над рекой зажглись звёзды.'
@@ -53,7 +54,11 @@
 		return 'Свет в окнах.'
 	})
 	const preview = computed(() =>
-		getSetupSettings(initial, steps, decisions.value.slice(0, index.value)),
+		getSetupSettings(
+			initial,
+			allSteps,
+			step.value ? decisions.value.slice(0, index.value) : decisions.value,
+		),
 	)
 	const choices = computed(() => {
 		const current = step.value
@@ -78,7 +83,19 @@
 	)
 
 	useHead({ title: 'Подбор настроек чтения — Reeds' })
+	function updateWidth(event: MediaQueryListEvent) {
+		const wasOnWidthStep = step.value?.setting === 'lineWidth'
+		const wasComplete = !step.value
+		wide.value = event.matches
+		if (wasComplete) index.value = steps.value.length
+		else if (wasOnWidthStep && !wide.value) {
+			decisions.value = decisions.value.slice(0, setupSteps.length)
+			void showStep(steps.value.length)
+		}
+	}
+
 	onMounted(() => {
+		wideScreen.addEventListener('change', updateWidth)
 		window.scrollTo({ behavior: 'instant', top: 0 })
 		title.value?.focus({ preventScroll: true })
 		if (!titleText.value) return
@@ -95,6 +112,7 @@
 		underline.show()
 		onBeforeUnmount(() => underline.remove())
 	})
+	onBeforeUnmount(() => wideScreen.removeEventListener('change', updateWidth))
 
 	async function apply() {
 		if (isApplying.value) return

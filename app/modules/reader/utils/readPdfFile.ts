@@ -1,4 +1,4 @@
-import type { PDFDocumentProxy } from 'pdfjs-dist'
+import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist'
 
 import {
 	getDocument,
@@ -13,6 +13,8 @@ import {
 	maxReadingTextLength,
 	paginateReadingText,
 } from '@/modules/reader/utils/readingFile'
+
+type PdfTextItems = Awaited<ReturnType<PDFPageProxy['getTextContent']>>['items']
 
 export async function readPdfFile(
 	file: File,
@@ -59,13 +61,7 @@ async function extractPdfText(
 	for (let index = 1; index <= pdf.numPages; index++) {
 		const page = await pdf.getPage(index)
 		const { items } = await page.getTextContent()
-		const text = items
-			.map((item) => {
-				if (!('str' in item)) return ''
-				return item.hasEOL ? `${item.str}\n` : item.str
-			})
-			.join('')
-			.trim()
+		const text = reflowPdfPage(items)
 		page.cleanup()
 		if (!text) continue
 		length += text.length + (pages.length > 0 ? 2 : 0)
@@ -75,4 +71,42 @@ async function extractPdfText(
 	return pages.length > 0
 		? paginateReadingText(pages.join('\n\n'))
 		: 'pdfNoText'
+}
+
+function reflowPdfPage(items: PdfTextItems) {
+	const parts: string[] = []
+	let previous: undefined | { baseline: number; height: number }
+	let bounds: typeof previous
+	let line = ''
+	let blankLine = false
+
+	function appendLine() {
+		const text = line.trim()
+		if (!text || !bounds) {
+			blankLine = true
+		} else {
+			if (previous) {
+				const gap = Math.abs(bounds.baseline - previous.baseline)
+				const paragraph =
+					blankLine || gap > Math.max(bounds.height, previous.height) * 1.65
+				parts.push(paragraph ? '\n\n' : ' ')
+			}
+			parts.push(text)
+			previous = bounds
+			blankLine = false
+		}
+		line = ''
+		bounds = undefined
+	}
+
+	for (const item of items) {
+		if (!('str' in item)) continue
+		line += item.str
+		if (item.str.trim()) {
+			bounds ??= { baseline: Number(item.transform[5]), height: item.height }
+		}
+		if (item.hasEOL) appendLine()
+	}
+	appendLine()
+	return parts.join('')
 }

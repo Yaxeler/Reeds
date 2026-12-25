@@ -22,29 +22,6 @@ export const exampleDocument = {
 const personalDocumentKey = 'current'
 const fileDocumentKey = 'file'
 
-export async function restoreOpenedFile() {
-	const { fileDocument, fileStorageFailed } = useReadingSession()
-	if (fileDocument.value) return
-	try {
-		fileDocument.value = (await readingDocuments.get(fileDocumentKey)) ?? null
-	} catch {
-		fileStorageFailed.value = true
-	}
-}
-
-export async function restorePersonalDocument() {
-	const { document, documentStorageFailed, draft } = useReadingSession()
-	try {
-		const saved = await readingDocuments.get(personalDocumentKey)
-		if (saved) {
-			document.value = saved
-			draft.value = saved.text
-		}
-	} catch {
-		documentStorageFailed.value = true
-	}
-}
-
 export function useReadingSession() {
 	const draft = useState('reading-draft', () => '')
 	const document = useState<null | ReadingDocument>(
@@ -62,6 +39,31 @@ export function useReadingSession() {
 		() => false,
 	)
 	const { settings, settingsStorageMessage } = useReadingSettings()
+
+	async function restoreOpenedFile() {
+		if (fileDocument.value) return
+		try {
+			const saved = await readingDocuments.get(fileDocumentKey)
+			fileDocument.value ??= saved ?? null
+			fileStorageFailed.value = false
+		} catch {
+			fileStorageFailed.value = true
+		}
+	}
+
+	async function restorePersonalDocument() {
+		if (document.value) return
+		try {
+			const saved = await readingDocuments.get(personalDocumentKey)
+			if (saved && !document.value) {
+				document.value = saved
+				draft.value = saved.text
+			}
+			documentStorageFailed.value = false
+		} catch {
+			documentStorageFailed.value = true
+		}
+	}
 
 	async function openDraft() {
 		const text = draft.value.trim()
@@ -93,6 +95,8 @@ export function useReadingSession() {
 		filename: string,
 		signal: AbortSignal,
 	) {
+		await restoreOpenedFile()
+		if (signal.aborted) return
 		const title =
 			filename.replace(/\.(?:docx|pdf|txt)$/iu, '').trim() || 'Открытый файл'
 		const opened = matchingDocument(
@@ -118,12 +122,25 @@ export function useReadingSession() {
 		draft,
 		fileDocument,
 		fileStorageFailed,
+		hasSavedFile,
 		openDraft,
 		openExample,
 		openFile,
 		openingDraft,
+		restoreOpenedFile,
+		restorePersonalDocument,
 		settings,
 		settingsStorageMessage,
+	}
+}
+
+async function hasSavedFile() {
+	try {
+		return (
+			(await readingDocuments.where(':id').equals(fileDocumentKey).count()) > 0
+		)
+	} catch {
+		return false
 	}
 }
 

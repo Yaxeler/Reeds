@@ -137,18 +137,21 @@ export function useReadingProgress(
 					requestAnimationFrame(() => resolve()),
 				)
 				const paragraph = element.children[latest.paragraph]
+				enteredArticle = Boolean(latest.paragraph || latest.offset)
 				if (
 					!restoration.signal.aborted &&
 					paragraph instanceof HTMLElement &&
 					(latest.paragraph || latest.offset) &&
 					(!reloading || window.scrollY === 0)
 				) {
-					await restorePosition(
+					const restoringPage = page.value
+					const reached = await restorePosition(
 						paragraph,
 						latest.offset,
 						reloading,
 						restoration.signal,
 					)
+					if (active && !reached && page.value === restoringPage) capture()
 				}
 			}
 			restoration.abort()
@@ -203,38 +206,29 @@ async function restorePosition(
 ) {
 	const bounds = paragraph.getBoundingClientRect()
 	const scrollArea = window.document.scrollingElement
-	if (!scrollArea) return
+	if (!scrollArea) return true
 	const maxScroll = scrollArea.scrollHeight - scrollArea.clientHeight
 	const position =
 		window.scrollY + bounds.top + bounds.height * offset - readingLine
 	const top = Math.max(0, Math.min(maxScroll, position))
-	if (Math.abs(window.scrollY - top) < 1) return
+	if (Math.abs(window.scrollY - top) < 1) return true
 
 	if (
 		shouldSkipAnimation ||
 		matchMedia('(prefers-reduced-motion: reduce)').matches
 	) {
 		window.scrollTo({ behavior: 'instant', top })
-		return
+		return true
 	}
 
 	await new Promise<void>((resolve) => {
-		const timeout = window.setTimeout(() => {
-			if (Math.abs(window.scrollY - top) >= 1) {
-				window.scrollTo({ behavior: 'instant', top })
-			}
-			finish()
-		}, 1500)
+		const timeout = window.setTimeout(finish, 1500)
 
 		function finish() {
 			window.clearTimeout(timeout)
-			window.document.removeEventListener('scrollend', onScrollEnd)
+			window.document.removeEventListener('scrollend', finish)
 			signal.removeEventListener('abort', stop)
 			resolve()
-		}
-
-		function onScrollEnd() {
-			if (Math.abs(window.scrollY - top) < 1) finish()
 		}
 
 		function stop() {
@@ -242,8 +236,9 @@ async function restorePosition(
 			finish()
 		}
 
-		window.document.addEventListener('scrollend', onScrollEnd)
+		window.document.addEventListener('scrollend', finish, { once: true })
 		signal.addEventListener('abort', stop, { once: true })
 		window.scrollTo({ behavior: 'smooth', top })
 	})
+	return Math.abs(window.scrollY - top) < 1
 }

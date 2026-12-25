@@ -16,9 +16,11 @@
 		openDraft,
 		openExample,
 		openingDraft,
+		restorePersonalDocument,
 		settings,
 		settingsStorageMessage,
 	} = useReadingSession()
+	await restorePersonalDocument()
 	const router = useRouter()
 	const sizePercent = computed(() =>
 		Number((settings.value.size * 100).toFixed(2)),
