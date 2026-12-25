@@ -4,7 +4,11 @@
 	import homePhoto from '@/common/images/reading-table.jpg'
 	import BaseButton from '@/common/ui/BaseButton.vue'
 	import BaseTextarea from '@/common/ui/BaseTextarea.vue'
-	import { CatalogCarousel, useReadingSession } from '@/modules/reader'
+	import {
+		CatalogCarousel,
+		readingSettingLimits,
+		useReadingSession,
+	} from '@/modules/reader'
 
 	const {
 		document: savedDocument,
@@ -16,7 +20,9 @@
 		settingsStorageMessage,
 	} = useReadingSession()
 	const router = useRouter()
-	const sizePercent = computed(() => Math.round(settings.value.size * 100))
+	const sizePercent = computed(() =>
+		Number((settings.value.size * 100).toFixed(2)),
+	)
 	const motionPreference = matchMedia('(prefers-reduced-motion: reduce)')
 	const heroEmphasis = useTemplateRef('heroEmphasis')
 	const heroAnnotation = shallowRef<ReturnType<typeof annotate>>()
@@ -337,9 +343,7 @@
 					v-model.number="settings.size"
 					class="home__range"
 					:aria-valuetext="`${sizePercent}%`"
-					max="2"
-					min="1"
-					step="0.125"
+					v-bind="readingSettingLimits.size"
 					type="range"
 				/>
 

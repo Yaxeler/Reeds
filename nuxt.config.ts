@@ -42,6 +42,7 @@ export default defineNuxtConfig({
 			routes: [
 				'/catalog',
 				'/read',
+				'/setup',
 				...readingCatalog.map(({ id }) => `/read/${id}`),
 			],
 		},

@@ -12,6 +12,10 @@
 		exampleDocument,
 		loadCatalogText,
 		readingCatalog,
+		readingLineWidths,
+		ReadingNumberControl,
+		readingSettingLimits,
+		readingStyle,
 		restoreOpenedFile,
 		TextFilePicker,
 		useReadingProgress,
@@ -87,12 +91,16 @@
 			: current.text
 		return text.split(/\r?\n(?:[^\S\r\n]*\r?\n)+/)
 	})
-	const readerStyle = computed(() => ({
-		'--reader-leading': settings.value.leading,
-		'--reader-letter-spacing': `${settings.value.letterSpacing / 100}em`,
-		'--reader-size': `${settings.value.size}rem`,
-		'--reader-width': `${settings.value.lineWidth}ch`,
-	}))
+	const readerStyle = computed(() => readingStyle(settings.value))
+	const setupLocation = computed(() => {
+		let returnTo = route.path.replace(/\/$/u, '')
+		if (isFileRoute.value) {
+			returnTo += '?file=1'
+		} else if (!route.params.id && route.query.example === '1') {
+			returnTo += '?example=1'
+		}
+		return { path: '/setup', query: { returnTo } }
+	})
 
 	useHead(() => ({ title: `${document.value?.title ?? 'Читалка'} — Reeds` }))
 
@@ -169,75 +177,59 @@
 							{{ settingsStorageMessage }}
 						</p>
 
-						<div class="reader__control">
-							<label for="reader-size">Размер текста</label>
+						<ReadingNumberControl
+							id="reader-size"
+							v-model="settings.size"
+							label="Размер текста"
+							v-bind="readingSettingLimits.size"
+							:scale="100"
+							unit="%"
+						/>
 
-							<span aria-hidden="true">
-								{{ Math.round(settings.size * 100) }}%
-							</span>
+						<ReadingNumberControl
+							id="reader-leading"
+							v-model="settings.leading"
+							label="Межстрочный интервал"
+							v-bind="readingSettingLimits.leading"
+						/>
 
-							<input
-								id="reader-size"
-								v-model.number="settings.size"
-								:aria-valuetext="`${Math.round(settings.size * 100)} процентов`"
-								max="2"
-								min="1"
-								step="0.125"
-								type="range"
-							/>
-						</div>
+						<ReadingNumberControl
+							id="reader-letter-spacing"
+							v-model="settings.letterSpacing"
+							label="Межсимвольный интервал"
+							v-bind="readingSettingLimits.letterSpacing"
+							unit="%"
+						/>
 
-						<div class="reader__control">
-							<label for="reader-leading">Межстрочный интервал</label>
+						<fieldset class="reader__width">
+							<legend>Ширина строки</legend>
 
-							<span aria-hidden="true">
-								{{ settings.leading.toLocaleString('ru') }}
-							</span>
-
-							<input
-								id="reader-leading"
-								v-model.number="settings.leading"
-								max="2.2"
-								min="1.3"
-								step="0.1"
-								type="range"
-							/>
-						</div>
-
-						<div class="reader__control">
-							<label for="reader-letter-spacing">Межсимвольный интервал</label>
-
-							<span aria-hidden="true">{{ settings.letterSpacing }}%</span>
-
-							<input
-								id="reader-letter-spacing"
-								v-model.number="settings.letterSpacing"
-								:aria-valuetext="`${settings.letterSpacing}% от размера текста`"
-								max="15"
-								min="0"
-								step="1"
-								type="range"
-							/>
-						</div>
-
-						<div class="reader__control reader__control--width">
-							<label for="reader-width">Ширина строки</label>
-
-							<span aria-hidden="true">{{ settings.lineWidth }} зн.</span>
-
-							<input
-								id="reader-width"
-								v-model.number="settings.lineWidth"
-								:aria-valuetext="`${settings.lineWidth} знаков`"
-								max="72"
-								min="24"
-								step="2"
-								type="range"
-							/>
-						</div>
+							<div class="reader__width-options">
+								<label
+									v-for="(label, mode) in readingLineWidths"
+									:key="mode"
+								>
+									<input
+										v-model="settings.lineWidth"
+										:value="mode"
+										name="reader-line-width"
+										type="radio"
+									/>
+									{{ label }}
+								</label>
+							</div>
+						</fieldset>
 					</div>
 				</CollapsibleContent>
 			</CollapsibleRoot>
+
+			<BaseButton
+				as-child
+				variant="ghost"
+				class="reader__setup"
+			>
+				<NuxtLink :to="setupLocation">Подобрать настройки</NuxtLink>
+			</BaseButton>
 
 			<div class="reader__file">
 				<TextFilePicker />
@@ -400,6 +392,10 @@
 		background: var(--surface);
 	}
 
+	.reader__setup {
+		justify-self: start;
+	}
+
 	.reader__summary {
 		display: grid;
 		grid-template-columns: auto minmax(0, 1fr) auto;
@@ -482,22 +478,33 @@
 		}
 	}
 
-	.reader__control {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr) auto;
-		gap: var(--space-1) var(--space-2);
+	.reader__width {
+		min-inline-size: 0;
+		margin: 0;
+		padding: 0;
+		border: 0;
 		font-size: var(--text-sm);
 	}
 
-	.reader__control span {
-		color: var(--accent);
-		font-variant-numeric: tabular-nums;
+	.reader__width legend {
+		padding: 0;
 	}
 
-	.reader__control input {
-		grid-column: 1 / -1;
-		min-block-size: 2.5rem;
-		inline-size: 100%;
+	.reader__width-options {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0 var(--space-3);
+	}
+
+	.reader__width-options label {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-1);
+		min-block-size: 2rem;
+		cursor: pointer;
+	}
+
+	.reader__width-options input {
 		margin: 0;
 		accent-color: var(--accent);
 	}
@@ -551,7 +558,7 @@
 			grid-template-columns: minmax(0, 1fr);
 		}
 
-		.reader__control--width {
+		.reader__width {
 			display: none;
 		}
 

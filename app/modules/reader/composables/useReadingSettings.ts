@@ -1,42 +1,60 @@
+import type { ReadingSettings } from '@/modules/reader/constants/readingSettings'
+
+import { defaultReadingSettings } from '@/modules/reader/constants/readingSettings'
 import { readingDatabase } from '@/modules/reader/utils/readingDatabase'
 
-const defaultSettings = {
-	leading: 1.6,
-	letterSpacing: 0,
-	lineWidth: 54,
-	size: 1.125,
+type SavedReadingSettings = Partial<Omit<ReadingSettings, 'lineWidth'>> & {
+	lineWidth?: number | ReadingSettings['lineWidth']
 }
 
+const pendingWrites = new WeakMap<object, Promise<void>>()
+
 export async function restoreReadingSettings() {
+	const app = useNuxtApp()
 	const { settings, settingsStorageFailed } = useReadingSettings()
-	const table = readingDatabase.table<typeof defaultSettings, string>(
+	const table = readingDatabase.table<SavedReadingSettings, string>(
 		'readingSettings',
 	)
 	const key = 'default'
 
+	let saved: SavedReadingSettings | undefined
 	try {
-		const saved = await table.get(key)
-		if (saved) settings.value = { ...defaultSettings, ...saved }
+		saved = await table.get(key)
 	} catch {
 		settingsStorageFailed.value = true
+	}
+	if (saved) {
+		const lineWidth =
+			saved.lineWidth === 'narrow' ||
+			(typeof saved.lineWidth === 'number' && saved.lineWidth <= 40)
+				? 'narrow'
+				: 'normal'
+		settings.value = { ...defaultReadingSettings, ...saved, lineWidth }
 	}
 
 	watch(
 		settings,
-		async (value) => {
-			try {
-				await table.put({ ...value }, key)
-				settingsStorageFailed.value = false
-			} catch {
-				settingsStorageFailed.value = true
-			}
+		(value) => {
+			pendingWrites.set(app, persist({ ...value }))
 		},
-		{ deep: true },
+		{ deep: true, flush: 'sync' },
 	)
+
+	async function persist(value: ReadingSettings) {
+		try {
+			await table.put(value, key)
+			settingsStorageFailed.value = false
+		} catch {
+			settingsStorageFailed.value = true
+		}
+	}
 }
 
 export function useReadingSettings() {
-	const settings = useState('reading-settings', () => ({ ...defaultSettings }))
+	const app = useNuxtApp()
+	const settings = useState('reading-settings', () => ({
+		...defaultReadingSettings,
+	}))
 	const settingsStorageFailed = useState(
 		'reading-settings-storage-failed',
 		() => false,
@@ -47,5 +65,15 @@ export function useReadingSettings() {
 			: '',
 	)
 
-	return { settings, settingsStorageFailed, settingsStorageMessage }
+	async function applySettings(value: ReadingSettings) {
+		settings.value = { ...value }
+		await pendingWrites.get(app)
+	}
+
+	return {
+		applySettings,
+		settings,
+		settingsStorageFailed,
+		settingsStorageMessage,
+	}
 }
