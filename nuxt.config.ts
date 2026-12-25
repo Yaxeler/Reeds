@@ -15,6 +15,8 @@ export default defineNuxtConfig({
 		layouts: '~~/app/core/layouts',
 	},
 
+	plugins: ['@/core/plugins/readingSettings.client'],
+
 	icon: {
 		clientBundle: {
 			icons: [
@@ -40,6 +42,7 @@ export default defineNuxtConfig({
 			routes: [
 				'/catalog',
 				'/read',
+				'/setup',
 				...readingCatalog.map(({ id }) => `/read/${id}`),
 			],
 		},

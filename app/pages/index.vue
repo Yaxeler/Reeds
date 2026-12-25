@@ -4,11 +4,27 @@
 	import homePhoto from '@/common/images/reading-table.jpg'
 	import BaseButton from '@/common/ui/BaseButton.vue'
 	import BaseTextarea from '@/common/ui/BaseTextarea.vue'
-	import { CatalogCarousel, useReadingSession } from '@/modules/reader'
+	import {
+		CatalogCarousel,
+		readingSettingLimits,
+		useReadingSession,
+	} from '@/modules/reader'
 
-	const { draft, openDraft, openExample, settings } = useReadingSession()
+	const {
+		document: savedDocument,
+		draft,
+		openDraft,
+		openExample,
+		openingDraft,
+		restorePersonalDocument,
+		settings,
+		settingsStorageMessage,
+	} = useReadingSession()
+	await restorePersonalDocument()
 	const router = useRouter()
-	const sizePercent = computed(() => Math.round(settings.value.size * 100))
+	const sizePercent = computed(() =>
+		Number((settings.value.size * 100).toFixed(2)),
+	)
 	const motionPreference = matchMedia('(prefers-reduced-motion: reduce)')
 	const heroEmphasis = useTemplateRef('heroEmphasis')
 	const heroAnnotation = shallowRef<ReturnType<typeof annotate>>()
@@ -278,8 +294,8 @@
 				</h2>
 
 				<p class="home__description">
-					Вставьте отрывок книги, статьи или учебника. Текст остаётся в вашем
-					браузере.
+					Вставьте отрывок книги, статьи или учебника. В этом браузере
+					сохранится последний текст, который вы открыли из этой формы.
 				</p>
 
 				<form
@@ -296,10 +312,14 @@
 					/>
 
 					<BaseButton
-						:disabled="!draft.trim()"
+						:disabled="!draft.trim() || openingDraft"
 						type="submit"
 					>
-						Начать чтение
+						{{
+							draft.trim() === savedDocument?.text
+								? 'Открыть сохранённый текст'
+								: 'Начать чтение'
+						}}
 						<Icon
 							name="lucide:arrow-right"
 							mode="svg"
@@ -325,11 +345,16 @@
 					v-model.number="settings.size"
 					class="home__range"
 					:aria-valuetext="`${sizePercent}%`"
-					max="2"
-					min="1"
-					step="0.125"
+					v-bind="readingSettingLimits.size"
 					type="range"
 				/>
+
+				<p
+					v-if="settingsStorageMessage"
+					role="status"
+				>
+					{{ settingsStorageMessage }}
+				</p>
 
 				<p
 					class="home__sample"
@@ -340,6 +365,7 @@
 				</p>
 
 				<BaseButton
+					:disabled="openingDraft"
 					variant="outline"
 					type="button"
 					@click="openExample"
