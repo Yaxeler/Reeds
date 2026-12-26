@@ -2,6 +2,7 @@ import type { Ref } from 'vue'
 
 import type { ReadingPosition } from '@/modules/reader/utils/readingDatabase'
 
+import { animateWindowScroll } from '@/common/utils/animateWindowScroll'
 import { readingPositions } from '@/modules/reader/utils/readingDatabase'
 
 const readingLine = 24
@@ -11,10 +12,14 @@ export function useReadingProgress(
 	article: Readonly<Ref<HTMLElement | null>>,
 	pageCount: Readonly<Ref<number>>,
 	isPageReload: boolean,
+	resolveSavedPosition?: (position: ReadingPosition) => ReadingPosition,
 ) {
 	const progressStorageFailed = ref(false)
 	const page = ref(0)
-	const navigatePage = shallowRef<(next: number) => void>()
+	const navigatePage =
+		shallowRef<
+			(next: number, shouldScrollSmoothly: boolean) => Promise<boolean>
+		>()
 	let initialReload = isPageReload
 
 	watch(
@@ -48,6 +53,7 @@ export function useReadingProgress(
 			let timer = 0
 			let latest: ReadingPosition | undefined
 			let pending: ReadingPosition | undefined
+			let pageScroll: AbortController | undefined
 
 			async function save() {
 				window.clearTimeout(timer)
@@ -83,6 +89,7 @@ export function useReadingProgress(
 			}
 
 			function onScroll() {
+				if (pageScroll) return
 				frame ||= requestAnimationFrame(capture)
 			}
 
@@ -102,6 +109,7 @@ export function useReadingProgress(
 				active = false
 				navigatePage.value = undefined
 				restoration.abort()
+				pageScroll?.abort()
 				cancelAnimationFrame(frame)
 				void save()
 				window.removeEventListener('scroll', onScroll)
@@ -109,18 +117,33 @@ export function useReadingProgress(
 				window.document.removeEventListener('visibilitychange', saveWhenHidden)
 			})
 
-			navigatePage.value = (next) => {
-				if (next < 0 || next >= pageCount.value || next === page.value) return
+			navigatePage.value = async (next, shouldScrollSmoothly) => {
+				if (
+					pageScroll ||
+					next < 0 ||
+					next >= pageCount.value ||
+					next === page.value
+				) {
+					return false
+				}
 				restoration.abort()
 				cancelAnimationFrame(frame)
 				frame = 0
+				if (shouldScrollSmoothly && window.scrollY > 0) {
+					pageScroll = new AbortController()
+					await animateWindowScroll(0, pageScroll.signal)
+					pageScroll = undefined
+					if (!active) return false
+				}
 				enteredArticle = false
 				page.value = next
 				latest = pending = { offset: 0, page: next, paragraph: 0 }
 				void save()
-				void nextTick(() => {
-					if (active) window.scrollTo({ behavior: 'instant', top: 0 })
-				})
+				await nextTick()
+				if (active && window.scrollY > 0) {
+					window.scrollTo({ behavior: 'instant', top: 0 })
+				}
+				return active
 			}
 
 			try {
@@ -131,6 +154,7 @@ export function useReadingProgress(
 			}
 
 			if (latest && !restoration.signal.aborted) {
+				latest = resolveSavedPosition?.(latest) ?? latest
 				page.value = Math.min(latest.page ?? 0, pageCount.value - 1)
 				await nextTick()
 				await new Promise<void>((resolve) =>
@@ -164,8 +188,8 @@ export function useReadingProgress(
 		{ flush: 'post' },
 	)
 
-	function goToPage(next: number) {
-		navigatePage.value?.(next)
+	function goToPage(next: number, shouldScrollSmoothly: boolean) {
+		return navigatePage.value?.(next, shouldScrollSmoothly)
 	}
 
 	return { goToPage, page, progressStorageFailed }
@@ -221,7 +245,12 @@ async function restorePosition(
 		return true
 	}
 
-	await new Promise<void>((resolve) => {
+	await scrollReadingTo(top, signal)
+	return Math.abs(window.scrollY - top) < 1
+}
+
+function scrollReadingTo(top: number, signal: AbortSignal) {
+	return new Promise<void>((resolve) => {
 		const timeout = window.setTimeout(finish, 1500)
 
 		function finish() {
@@ -240,5 +269,4 @@ async function restorePosition(
 		signal.addEventListener('abort', stop, { once: true })
 		window.scrollTo({ behavior: 'smooth', top })
 	})
-	return Math.abs(window.scrollY - top) < 1
 }

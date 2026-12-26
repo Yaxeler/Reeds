@@ -12,6 +12,7 @@ export type CatalogGenre = (typeof catalogGenres)[number]['id']
 
 export interface CatalogWork {
 	author: string
+	chapterHeadings?: readonly string[]
 	description: string
 	genre: CatalogGenre
 	id: string
@@ -248,6 +249,7 @@ export const readingCatalog: CatalogWork[] = [
 	},
 	{
 		author: 'Александр Куприн',
+		chapterHeadings: ['I', 'II', 'III', 'IV', 'V', 'VI'],
 		description:
 			'Надя мечтает увидеть настоящего слона, и её отец придумывает, как устроить эту встречу.',
 		genre: 'story',

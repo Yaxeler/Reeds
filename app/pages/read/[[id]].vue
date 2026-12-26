@@ -5,19 +5,20 @@
 		CollapsibleTrigger,
 	} from 'reka-ui'
 
-	import type { ReadingDocument } from '@/modules/reader'
+	import type { ReadingDocument, ReadingPosition } from '@/modules/reader'
 
 	import BaseButton from '@/common/ui/BaseButton.vue'
 	import BaseTextarea from '@/common/ui/BaseTextarea.vue'
 	import {
 		exampleDocument,
-		loadCatalogText,
+		loadCatalogDocument,
 		ReadingActionButton,
 		readingCatalog,
 		readingLineWidths,
 		ReadingNumberControl,
 		readingSettingLimits,
 		readingStyle,
+		splitReadingParagraphs,
 		TextFilePicker,
 		useReadingProgress,
 		useReadingSession,
@@ -58,12 +59,12 @@
 		readingCatalog.find(({ id }) => id === route.params.id),
 	)
 	const isFileRoute = !route.params.id && route.query.file === '1'
-	const { data: catalogText, status } = await useAsyncData(
+	const { data: catalogDocument, status } = await useAsyncData(
 		() => `catalog-text:${catalogWork.value?.id ?? ''}`,
 		() =>
 			catalogWork.value
-				? loadCatalogText(catalogWork.value.id)
-				: Promise.resolve(''),
+				? loadCatalogDocument(catalogWork.value)
+				: Promise.resolve(null),
 	)
 	if (isFileRoute) await restoreOpenedFile()
 	else if (!route.params.id && route.query.example !== '1') {
@@ -77,10 +78,7 @@
 				? exampleDocument
 				: pastedDocument.value
 		}
-		const work = catalogWork.value
-		return work && catalogText.value
-			? { id: `catalog:${work.id}`, text: catalogText.value, title: work.title }
-			: null
+		return catalogDocument.value ?? null
 	})
 	const documentId = computed(() => document.value?.id)
 	const article = useTemplateRef<HTMLElement>('article')
@@ -91,9 +89,14 @@
 		article,
 		pageCount,
 		isPageReload,
+		resolveSavedPosition,
+	)
+	const hasChapters = computed(() =>
+		Boolean(catalogDocument.value?.chapterParagraphStarts),
 	)
 	const settingsOpen = ref(false)
 	const draftOpen = ref(false)
+	const pageAnimation = shallowRef<Animation>()
 	const paragraphs = computed(() => {
 		const current = document.value
 		if (!current) return []
@@ -105,7 +108,8 @@
 					)
 					.trim()
 			: current.text
-		return text.split(/\r?\n(?:[^\S\r\n]*\r?\n)+/)
+		const paragraphs = splitReadingParagraphs(text)
+		return hasChapters.value ? paragraphs.slice(1) : paragraphs
 	})
 	const readerStyle = computed(() => readingStyle(settings.value))
 	const setupLocation = computed(() => {
@@ -119,6 +123,15 @@
 	})
 
 	useHead(() => ({ title: `${document.value?.title ?? 'Читалка'} — Reeds` }))
+
+	function resolveSavedPosition(position: ReadingPosition): ReadingPosition {
+		const starts = catalogDocument.value?.chapterParagraphStarts
+		if (!starts || position.page) return position
+		const chapter = starts.findLastIndex((start) => start <= position.paragraph)
+		const start = starts[chapter]
+		if (!start) return position
+		return { ...position, page: chapter, paragraph: position.paragraph - start }
+	}
 
 	async function submitDraft() {
 		if (!draft.value.trim() || openingDraft.value) return
@@ -134,10 +147,27 @@
 		if (open && !draft.value) void restorePersonalDocument()
 	})
 
-	function turnPage(next: number, event: MouseEvent) {
-		goToPage(next)
+	async function turnPage(next: number, event: MouseEvent) {
+		const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches
+		const mobile = matchMedia(
+			'(width <= 42rem), (hover: none) and (pointer: coarse)',
+		).matches
+		const direction = next > page.value ? 1 : -1
+		if (!(await goToPage(next, mobile && !reducedMotion))) return
 		if (event.detail === 0) heading.value?.focus({ preventScroll: true })
+
+		pageAnimation.value?.cancel()
+		if (mobile || reducedMotion) return
+		pageAnimation.value = article.value?.animate(
+			[
+				{ opacity: 0.55, transform: `translateX(${12 * direction}px)` },
+				{ opacity: 1, transform: 'translateX(0)' },
+			],
+			{ duration: 240, easing: 'ease-out' },
+		)
 	}
+
+	onBeforeUnmount(() => pageAnimation.value?.cancel())
 
 	onMounted(() => {
 		if (!isFileRoute && !fileDocument.value) {
@@ -354,6 +384,13 @@
 					:style="readerStyle"
 					aria-label="Текст для чтения"
 				>
+					<h2
+						v-if="hasChapters"
+						class="reader__chapter-title"
+					>
+						Глава {{ page + 1 }}
+					</h2>
+
 					<p
 						v-for="(paragraph, index) in paragraphs"
 						:key="index"
@@ -366,26 +403,43 @@
 				<nav
 					v-if="pageCount > 1"
 					class="reader__pagination"
-					aria-label="Страницы файла"
+					:aria-label="hasChapters ? 'Главы произведения' : 'Страницы файла'"
 				>
 					<BaseButton
-						variant="outline"
+						variant="icon"
 						type="button"
+						:aria-label="
+							hasChapters ? 'Предыдущая глава' : 'Предыдущая страница'
+						"
 						:disabled="page === 0"
 						@click="turnPage(page - 1, $event)"
 					>
-						Назад
+						<Icon
+							name="lucide:arrow-left"
+							mode="svg"
+							aria-hidden="true"
+						/>
 					</BaseButton>
 
-					<span role="status">Страница {{ page + 1 }} из {{ pageCount }}</span>
+					<span role="status">
+						<span class="reader__pagination-kind">
+							{{ hasChapters ? 'Глава' : 'Страница' }}
+						</span>
+						{{ page + 1 }} из {{ pageCount }}
+					</span>
 
 					<BaseButton
-						variant="outline"
+						variant="icon"
 						type="button"
+						:aria-label="hasChapters ? 'Следующая глава' : 'Следующая страница'"
 						:disabled="page + 1 === pageCount"
 						@click="turnPage(page + 1, $event)"
 					>
-						Дальше
+						<Icon
+							name="lucide:arrow-right"
+							mode="svg"
+							aria-hidden="true"
+						/>
 					</BaseButton>
 				</nav>
 			</div>
@@ -689,12 +743,31 @@
 		margin-block-start: 1em;
 	}
 
+	.reader__chapter-title {
+		margin-block-end: var(--space-3);
+		font-family: var(--font-family-display);
+		font-size: var(--text-lg);
+		line-height: var(--line-height-heading);
+	}
+
 	.reader__pagination {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: var(--space-2);
+		justify-content: center;
+		gap: var(--space-3);
+		max-inline-size: var(--reader-width);
 		margin-block-start: var(--space-4);
+		font-variant-numeric: tabular-nums;
+	}
+
+	.reader__pagination-kind {
+		position: absolute;
+		block-size: 1px;
+		inline-size: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
 	}
 
 	.reader__back {
@@ -756,7 +829,8 @@
 			display: none;
 		}
 
-		.reader__article {
+		.reader__article,
+		.reader__pagination {
 			max-inline-size: none;
 		}
 	}
