@@ -444,7 +444,7 @@
 		}
 
 		.catalog-carousel__control:hover {
-			transform: scale(1.04);
+			transform: scale(var(--hover-scale));
 		}
 
 		.catalog-carousel-icon-enter-active,

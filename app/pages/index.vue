@@ -602,7 +602,7 @@
 		margin-block-end: var(--space-3);
 		padding: var(--space-4);
 		border: 1px solid var(--border);
-		border-radius: var(--radius-control);
+		border-radius: var(--radius-panel);
 		background: var(--surface);
 		overflow-wrap: anywhere;
 	}

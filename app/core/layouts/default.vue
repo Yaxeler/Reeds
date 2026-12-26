@@ -129,7 +129,7 @@
 		inset-inline-start: var(--space-2);
 		padding: var(--space-2) var(--space-3);
 		border: 1px solid var(--control-border);
-		border-radius: var(--radius-control);
+		border-radius: var(--radius-panel);
 		background: var(--surface);
 	}
 
@@ -229,6 +229,14 @@
 	}
 
 	@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+		.layout-header__brand {
+			transition: transform 180ms ease-out;
+		}
+
+		.layout-header__brand:hover {
+			transform: scale(var(--hover-scale));
+		}
+
 		.layout-header__nav a {
 			transition:
 				background-size 240ms ease-out,
@@ -243,7 +251,7 @@
 		}
 
 		.layout-header__theme:hover {
-			transform: scale(1.04);
+			transform: scale(var(--hover-scale));
 		}
 
 		.layout-header__sun,

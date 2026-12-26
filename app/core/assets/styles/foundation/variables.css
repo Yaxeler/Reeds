@@ -39,8 +39,8 @@ html.dark {
 	--control-border: light-dark(#806c58, #8c7865);
 
 	/* Radius */
-	--radius-control: 0.55rem;
 	--radius-panel: 1rem;
+	--hover-scale: 1.02;
 
 	/* Fluid Base (320px → 1440px) */
 	--font-size-root: clamp(1.125rem, 1.0893rem + 0.1786vi, 1.25rem);
@@ -52,6 +52,7 @@ html.dark {
 	--font-weight-bold: 700;
 	--line-height-body: 1.5;
 	--line-height-heading: 1.2;
+	--text-xs: 0.75rem;
 	--text-sm: 0.9rem;
 	--text-base: 1rem;
 	--text-lg: 1.25rem;

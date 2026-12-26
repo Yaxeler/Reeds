@@ -46,7 +46,7 @@
 		min-inline-size: 0;
 		padding: var(--space-3);
 		border: 1px solid var(--control-border);
-		border-radius: var(--radius-control);
+		border-radius: var(--radius-panel);
 		background: var(--surface);
 		color: var(--text);
 		resize: none;

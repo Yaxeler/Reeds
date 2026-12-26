@@ -26,11 +26,10 @@
 		align-items: center;
 		justify-content: center;
 		gap: var(--space-2);
-		min-block-size: max(44px, 2.5rem);
 		max-inline-size: 100%;
 		padding: var(--space-2) var(--space-4);
 		border: 1px solid transparent;
-		border-radius: var(--radius-control);
+		border-radius: var(--radius-panel);
 		color: var(--accent);
 		font-weight: var(--font-weight-bold);
 		text-align: center;

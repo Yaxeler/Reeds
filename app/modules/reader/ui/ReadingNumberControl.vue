@@ -102,7 +102,7 @@
 		max-inline-size: 6rem;
 		padding-inline: var(--space-2);
 		border: 1px solid var(--control-border);
-		border-radius: var(--radius-control);
+		border-radius: var(--radius-panel);
 		background: var(--surface);
 		color: var(--text);
 		font-variant-numeric: tabular-nums;
