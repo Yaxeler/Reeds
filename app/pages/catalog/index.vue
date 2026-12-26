@@ -1,16 +1,38 @@
 <script setup lang="ts">
-	import { CatalogCard, catalogGenres, readingCatalog } from '@/modules/reader'
+	import { useSectionScroll } from '@/common/composables/useSectionScroll'
+	import {
+		CatalogCarousel,
+		catalogGenres,
+		readingCatalog,
+	} from '@/modules/reader'
+
+	const previewLimit = 6
+	const route = useRoute()
+	const { cancelSectionScroll, scrollToSection } = useSectionScroll()
 
 	const sections = catalogGenres.map((genre) => ({
 		...genre,
-		works: readingCatalog.filter((work) => work.genre === genre.id),
+		works: readingCatalog
+			.filter((work) => work.genre === genre.id)
+			.slice(0, previewLimit),
 	}))
 
 	useHead({ title: 'Каталог — Reeds' })
+
+	onMounted(() => {
+		if (sections.every(({ id }) => route.hash !== `#${id}`)) return
+		document
+			.querySelector<HTMLElement>(route.hash)
+			?.focus({ preventScroll: true })
+	})
 </script>
 
 <template>
-	<div class="library">
+	<div
+		class="library"
+		@touchstart.passive="cancelSectionScroll"
+		@wheel.passive="cancelSectionScroll"
+	>
 		<header class="library__intro">
 			<h1 class="library__title">Каталог для чтения</h1>
 
@@ -27,35 +49,19 @@
 					:key="genre.id"
 					class="library__genre"
 					:href="`#${genre.id}`"
+					@click="scrollToSection"
 				>
 					{{ genre.label }}
 				</a>
 			</nav>
 		</header>
 
-		<section
+		<CatalogCarousel
 			v-for="genre in sections"
 			:key="genre.id"
-			:aria-labelledby="genre.id"
+			:genre="genre"
 			class="library__section"
-		>
-			<h2
-				:id="genre.id"
-				class="library__heading"
-				tabindex="-1"
-			>
-				{{ genre.label }}
-			</h2>
-
-			<ul class="library__list">
-				<li
-					v-for="work in genre.works"
-					:key="work.id"
-				>
-					<CatalogCard :work="work" />
-				</li>
-			</ul>
-		</section>
+		/>
 
 		<details class="library__sources">
 			<summary>Об изображениях</summary>
@@ -80,17 +86,12 @@
 		padding: var(--space-6) var(--space-4) calc(2 * var(--space-6));
 	}
 
-	.library__title,
-	.library__heading {
+	.library__title {
 		font-family: var(--font-family-display);
-		font-size: clamp(2rem, 4vw, 3rem);
+		font-size: clamp(2.5rem, 5vw, 4rem);
 		font-weight: var(--font-weight-regular);
 		letter-spacing: -0.04em;
 		line-height: var(--line-height-heading);
-	}
-
-	.library__title {
-		font-size: clamp(2.5rem, 5vw, 4rem);
 	}
 
 	.library__description {
@@ -155,22 +156,6 @@
 		margin-block-start: var(--space-6);
 		padding-block-start: var(--space-4);
 		border-block-start: 1px solid var(--border);
-	}
-
-	.library__heading {
-		scroll-margin-block-start: var(--space-4);
-	}
-
-	.library__list {
-		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr));
-		gap: var(--space-4);
-		margin: var(--space-3) 0 0;
-		padding: 0;
-	}
-
-	.library__list li::marker {
-		color: transparent;
 	}
 
 	.library__sources summary {

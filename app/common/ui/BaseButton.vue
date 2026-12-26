@@ -4,7 +4,7 @@
 	withDefaults(
 		defineProps<{
 			asChild?: boolean
-			variant?: 'ghost' | 'outline' | 'primary'
+			variant?: 'ghost' | 'icon' | 'outline' | 'primary'
 		}>(),
 		{ variant: 'primary' },
 	)
@@ -56,12 +56,33 @@
 		background: var(--surface);
 	}
 
+	.base-button--icon {
+		flex: none;
+		block-size: max(44px, 2.5rem);
+		inline-size: max(44px, 2.5rem);
+		padding: 0;
+		border-radius: 50%;
+		border-color: var(--control-border);
+		background: var(--icon-control-bg);
+	}
+
+	.base-button--icon:where(:disabled, [aria-disabled='true']) {
+		border-color: var(--border);
+		color: var(--text-muted);
+		cursor: default;
+	}
+
 	.base-button--outline:hover,
-	.base-button--ghost:hover {
+	.base-button--ghost:hover,
+	.base-button--icon:where(:not(:disabled, [aria-disabled='true'])):hover {
 		background: var(--surface-hover);
 	}
 
 	.base-button--outline:hover {
+		border-color: var(--accent);
+	}
+
+	.base-button--icon:where(:not(:disabled, [aria-disabled='true'])):hover {
 		border-color: var(--accent);
 	}
 
@@ -73,8 +94,12 @@
 				transform 180ms ease-out;
 		}
 
-		.base-button:where(:not(:disabled)):hover {
+		.base-button:where(:not(:disabled, .base-button--icon)):hover {
 			transform: translateY(-1px);
+		}
+
+		.base-button--icon:where(:not(:disabled, [aria-disabled='true'])):hover {
+			transform: scale(var(--hover-scale));
 		}
 	}
 

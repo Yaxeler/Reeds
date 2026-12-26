@@ -11,10 +11,13 @@ export {
 } from '@/modules/reader/constants/readingSettings'
 export { default as CatalogCard } from '@/modules/reader/ui/CatalogCard.vue'
 export { default as CatalogCarousel } from '@/modules/reader/ui/CatalogCarousel.vue'
+export { default as ReadingActionButton } from '@/modules/reader/ui/ReadingActionButton.vue'
 export { default as ReadingNumberControl } from '@/modules/reader/ui/ReadingNumberControl.vue'
 export { default as TextFilePicker } from '@/modules/reader/ui/TextFilePicker.vue'
-export { loadCatalogText } from '@/modules/reader/utils/loadCatalogText'
+export { loadCatalogDocument } from '@/modules/reader/utils/loadCatalogDocument'
 export type { ReadingDocument } from '@/modules/reader/utils/readingDatabase'
+export type { ReadingPosition } from '@/modules/reader/utils/readingDatabase'
+export { splitReadingParagraphs } from '@/modules/reader/utils/readingFile'
 export {
 	getSetupOptions,
 	getSetupSettings,

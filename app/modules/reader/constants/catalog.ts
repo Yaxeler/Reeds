@@ -12,6 +12,7 @@ export type CatalogGenre = (typeof catalogGenres)[number]['id']
 
 export interface CatalogWork {
 	author: string
+	chapterHeadings?: readonly string[]
 	description: string
 	genre: CatalogGenre
 	id: string
@@ -20,6 +21,15 @@ export interface CatalogWork {
 }
 
 export const readingCatalog: CatalogWork[] = [
+	{
+		author: 'Михаил Лермонтов',
+		description:
+			'Ветеран рассказывает о Бородинском сражении и своих товарищах.',
+		genre: 'poetry',
+		id: 'borodino',
+		source: 'https://ru.wikisource.org/wiki/Бородино_(Лермонтов)',
+		title: 'Бородино',
+	},
 	{
 		author: 'Михаил Лермонтов',
 		description:
@@ -159,6 +169,16 @@ export const readingCatalog: CatalogWork[] = [
 		title: 'Отец и сыновья',
 	},
 	{
+		author: 'Из собрания А. Н. Афанасьева',
+		description:
+			'Стрела Ивана-царевича попадает к лягушке, и царский сын узнаёт, кто она на самом деле.',
+		genre: 'tale',
+		id: 'carevna-lyagushka',
+		source:
+			'https://ru.wikisource.org/wiki/Народные_русские_сказки_(Афанасьев)/Царевна-лягушка#268%5B11%5D',
+		title: 'Царевна-лягушка',
+	},
+	{
 		author: 'Лев Толстой',
 		description:
 			'Девушка, когда-то бывшая мышью, ищет самого могущественного жениха.',
@@ -226,6 +246,16 @@ export const readingCatalog: CatalogWork[] = [
 		source:
 			'https://ru.wikisource.org/wiki/Вторая_русская_книга_для_чтения_(Толстой)#ЗОЛОТОВОЛОСАЯ_ЦАРЕВНА_(Сказка)',
 		title: 'Золотоволосая царевна',
+	},
+	{
+		author: 'Александр Куприн',
+		chapterHeadings: ['I', 'II', 'III', 'IV', 'V', 'VI'],
+		description:
+			'Надя мечтает увидеть настоящего слона, и её отец придумывает, как устроить эту встречу.',
+		genre: 'story',
+		id: 'slon',
+		source: 'https://ru.wikisource.org/wiki/Слон_(Куприн)',
+		title: 'Слон',
 	},
 	{
 		author: 'Лев Толстой',

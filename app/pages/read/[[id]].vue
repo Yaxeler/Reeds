@@ -5,18 +5,20 @@
 		CollapsibleTrigger,
 	} from 'reka-ui'
 
-	import type { ReadingDocument } from '@/modules/reader'
+	import type { ReadingDocument, ReadingPosition } from '@/modules/reader'
 
 	import BaseButton from '@/common/ui/BaseButton.vue'
 	import BaseTextarea from '@/common/ui/BaseTextarea.vue'
 	import {
 		exampleDocument,
-		loadCatalogText,
+		loadCatalogDocument,
+		ReadingActionButton,
 		readingCatalog,
 		readingLineWidths,
 		ReadingNumberControl,
 		readingSettingLimits,
 		readingStyle,
+		splitReadingParagraphs,
 		TextFilePicker,
 		useReadingProgress,
 		useReadingSession,
@@ -57,12 +59,12 @@
 		readingCatalog.find(({ id }) => id === route.params.id),
 	)
 	const isFileRoute = !route.params.id && route.query.file === '1'
-	const { data: catalogText, status } = await useAsyncData(
+	const { data: catalogDocument, status } = await useAsyncData(
 		() => `catalog-text:${catalogWork.value?.id ?? ''}`,
 		() =>
 			catalogWork.value
-				? loadCatalogText(catalogWork.value.id)
-				: Promise.resolve(''),
+				? loadCatalogDocument(catalogWork.value)
+				: Promise.resolve(null),
 	)
 	if (isFileRoute) await restoreOpenedFile()
 	else if (!route.params.id && route.query.example !== '1') {
@@ -76,10 +78,7 @@
 				? exampleDocument
 				: pastedDocument.value
 		}
-		const work = catalogWork.value
-		return work && catalogText.value
-			? { id: `catalog:${work.id}`, text: catalogText.value, title: work.title }
-			: null
+		return catalogDocument.value ?? null
 	})
 	const documentId = computed(() => document.value?.id)
 	const article = useTemplateRef<HTMLElement>('article')
@@ -90,9 +89,14 @@
 		article,
 		pageCount,
 		isPageReload,
+		resolveSavedPosition,
+	)
+	const hasChapters = computed(() =>
+		Boolean(catalogDocument.value?.chapterParagraphStarts),
 	)
 	const settingsOpen = ref(false)
 	const draftOpen = ref(false)
+	const pageAnimation = shallowRef<Animation>()
 	const paragraphs = computed(() => {
 		const current = document.value
 		if (!current) return []
@@ -104,7 +108,8 @@
 					)
 					.trim()
 			: current.text
-		return text.split(/\r?\n(?:[^\S\r\n]*\r?\n)+/)
+		const paragraphs = splitReadingParagraphs(text)
+		return hasChapters.value ? paragraphs.slice(1) : paragraphs
 	})
 	const readerStyle = computed(() => readingStyle(settings.value))
 	const setupLocation = computed(() => {
@@ -119,15 +124,50 @@
 
 	useHead(() => ({ title: `${document.value?.title ?? 'Читалка'} — Reeds` }))
 
-	function toggleDraft() {
-		draftOpen.value = !draftOpen.value
-		if (draftOpen.value && !draft.value) void restorePersonalDocument()
+	function resolveSavedPosition(position: ReadingPosition): ReadingPosition {
+		const starts = catalogDocument.value?.chapterParagraphStarts
+		if (!starts || position.page) return position
+		const chapter = starts.findLastIndex((start) => start <= position.paragraph)
+		const start = starts[chapter]
+		if (!start) return position
+		return { ...position, page: chapter, paragraph: position.paragraph - start }
 	}
 
-	function turnPage(next: number, event: MouseEvent) {
-		goToPage(next)
-		if (event.detail === 0) heading.value?.focus({ preventScroll: true })
+	async function submitDraft() {
+		if (!draft.value.trim() || openingDraft.value) return
+		const staysOnPage =
+			!route.params.id && !isFileRoute && route.query.example !== '1'
+		await openDraft()
+		if (!staysOnPage) return
+		draftOpen.value = false
+		heading.value?.focus({ preventScroll: true })
 	}
+
+	watch(draftOpen, (open) => {
+		if (open && !draft.value) void restorePersonalDocument()
+	})
+
+	async function turnPage(next: number, event: MouseEvent) {
+		const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches
+		const mobile = matchMedia(
+			'(width <= 42rem), (hover: none) and (pointer: coarse)',
+		).matches
+		const direction = next > page.value ? 1 : -1
+		if (!(await goToPage(next, mobile && !reducedMotion))) return
+		if (event.detail === 0) heading.value?.focus({ preventScroll: true })
+
+		pageAnimation.value?.cancel()
+		if (mobile || reducedMotion) return
+		pageAnimation.value = article.value?.animate(
+			[
+				{ opacity: 0.55, transform: `translateX(${12 * direction}px)` },
+				{ opacity: 1, transform: 'translateX(0)' },
+			],
+			{ duration: 240, easing: 'ease-out' },
+		)
+	}
+
+	onBeforeUnmount(() => pageAnimation.value?.cancel())
 
 	onMounted(() => {
 		if (!isFileRoute && !fileDocument.value) {
@@ -151,20 +191,22 @@
 		class="reader"
 		:class="{ 'reader--empty': !document }"
 	>
-		<h1
-			ref="heading"
-			class="reader__title"
-			tabindex="-1"
-		>
-			{{ document?.title ?? 'Читалка' }}
-		</h1>
+		<header class="reader__heading">
+			<h1
+				ref="heading"
+				class="reader__title"
+				tabindex="-1"
+			>
+				{{ document?.title ?? 'Читалка' }}
+			</h1>
 
-		<p
-			v-if="catalogWork && document"
-			class="reader__author"
-		>
-			{{ catalogWork.author }}
-		</p>
+			<p
+				v-if="catalogWork && document"
+				class="reader__author"
+			>
+				{{ catalogWork.author }}
+			</p>
+		</header>
 
 		<aside
 			class="reader__sidebar"
@@ -193,7 +235,7 @@
 					/>
 				</CollapsibleTrigger>
 
-				<CollapsibleContent class="reader__settings-content">
+				<CollapsibleContent class="reader__collapsible-content">
 					<div class="reader__controls">
 						<p
 							v-if="settingsStorageMessage"
@@ -258,44 +300,45 @@
 				</CollapsibleContent>
 			</CollapsibleRoot>
 
-			<div class="reader__tools">
-				<div class="reader__draft-option">
-					<BaseButton
-						class="reader__draft-trigger"
-						variant="ghost"
-						type="button"
-						:aria-expanded="draftOpen"
-						aria-controls="reader-draft-form"
-						@click="toggleDraft"
-					>
-						Вставить текст
-					</BaseButton>
-
-					<span class="reader__draft-hint">Книга или статья</span>
-				</div>
-
-				<form
-					v-show="draftOpen"
-					id="reader-draft-form"
-					class="reader__draft-form"
-					@submit.prevent="openDraft"
+			<CollapsibleRoot
+				v-model:open="draftOpen"
+				class="reader__tools"
+			>
+				<CollapsibleTrigger
+					as-child
+					class="reader__draft-trigger"
 				>
-					<BaseTextarea
-						id="reader-draft"
-						v-model="draft"
-						label="Текст для чтения"
-						placeholder="Вставьте сюда свой текст"
-						required
-						:rows="5"
+					<ReadingActionButton
+						description="Книга или статья"
+						label="Вставить текст"
 					/>
+				</CollapsibleTrigger>
 
-					<BaseButton
-						type="submit"
-						:disabled="!draft.trim() || openingDraft"
+				<CollapsibleContent
+					class="reader__collapsible-content reader__draft-content"
+					:inert="!draftOpen"
+				>
+					<form
+						class="reader__draft-form"
+						@submit.prevent="submitDraft"
 					>
-						Начать чтение
-					</BaseButton>
-				</form>
+						<BaseTextarea
+							id="reader-draft"
+							v-model="draft"
+							label="Текст для чтения"
+							placeholder="Вставьте сюда свой текст"
+							required
+							:rows="5"
+						/>
+
+						<BaseButton
+							type="submit"
+							:disabled="!draft.trim() || openingDraft"
+						>
+							Начать чтение
+						</BaseButton>
+					</form>
+				</CollapsibleContent>
 
 				<div class="reader__file">
 					<TextFilePicker />
@@ -307,7 +350,7 @@
 						Последний открытый файл
 					</NuxtLink>
 				</div>
-			</div>
+			</CollapsibleRoot>
 		</aside>
 
 		<template v-if="document">
@@ -341,6 +384,13 @@
 					:style="readerStyle"
 					aria-label="Текст для чтения"
 				>
+					<h2
+						v-if="hasChapters"
+						class="reader__chapter-title"
+					>
+						Глава {{ page + 1 }}
+					</h2>
+
 					<p
 						v-for="(paragraph, index) in paragraphs"
 						:key="index"
@@ -353,26 +403,43 @@
 				<nav
 					v-if="pageCount > 1"
 					class="reader__pagination"
-					aria-label="Страницы файла"
+					:aria-label="hasChapters ? 'Главы произведения' : 'Страницы файла'"
 				>
 					<BaseButton
-						variant="outline"
+						variant="icon"
 						type="button"
+						:aria-label="
+							hasChapters ? 'Предыдущая глава' : 'Предыдущая страница'
+						"
 						:disabled="page === 0"
 						@click="turnPage(page - 1, $event)"
 					>
-						Назад
+						<Icon
+							name="lucide:arrow-left"
+							mode="svg"
+							aria-hidden="true"
+						/>
 					</BaseButton>
 
-					<span role="status">Страница {{ page + 1 }} из {{ pageCount }}</span>
+					<span role="status">
+						<span class="reader__pagination-kind">
+							{{ hasChapters ? 'Глава' : 'Страница' }}
+						</span>
+						{{ page + 1 }} из {{ pageCount }}
+					</span>
 
 					<BaseButton
-						variant="outline"
+						variant="icon"
 						type="button"
+						:aria-label="hasChapters ? 'Следующая глава' : 'Следующая страница'"
 						:disabled="page + 1 === pageCount"
 						@click="turnPage(page + 1, $event)"
 					>
-						Дальше
+						<Icon
+							name="lucide:arrow-right"
+							mode="svg"
+							aria-hidden="true"
+						/>
 					</BaseButton>
 				</nav>
 			</div>
@@ -416,8 +483,11 @@
 <style scoped>
 	.reader {
 		display: grid;
-		grid-template-areas: 'title sidebar' 'author sidebar' 'article sidebar' 'back sidebar';
-		grid-template-columns: minmax(0, 1fr) max-content;
+		grid-template:
+			'heading sidebar' max-content
+			'article sidebar' max-content
+			'back sidebar' minmax(max-content, 1fr)
+			/ minmax(0, 1fr) 20.5rem;
 		align-items: start;
 		max-inline-size: 60rem;
 		margin-inline: auto;
@@ -425,14 +495,16 @@
 		gap: var(--space-4) var(--space-6);
 	}
 
+	.reader__heading {
+		grid-area: heading;
+	}
+
 	.reader__title {
-		grid-area: title;
 		font-size: var(--text-xl);
 		line-height: var(--line-height-heading);
 	}
 
 	.reader__author {
-		grid-area: author;
 		color: var(--text-muted);
 	}
 
@@ -441,6 +513,7 @@
 		grid-area: sidebar;
 		gap: var(--space-3);
 		min-inline-size: 0;
+		container-type: inline-size;
 	}
 
 	.reader__file {
@@ -453,7 +526,8 @@
 
 	.reader__tools {
 		display: grid;
-		grid-template-columns: repeat(2, minmax(max-content, 1fr));
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		align-items: start;
 		gap: var(--space-1);
 		min-inline-size: 0;
 		padding: var(--space-2);
@@ -476,47 +550,19 @@
 		text-align: center;
 	}
 
-	.reader__draft-option {
+	.reader__draft-trigger {
 		grid-column: 1;
 		grid-row: 1;
-		align-items: center;
-		align-self: start;
 		min-inline-size: 0;
 	}
 
-	.reader__draft-trigger {
-		display: flex;
-		align-items: center;
-		justify-content: flex-start;
-		inline-size: 100%;
-		padding: var(--space-2) var(--space-4);
-		color: var(--text);
-		font-weight: var(--font-weight-bold);
-		line-height: var(--line-height-body);
-		list-style: none;
-		cursor: pointer;
-	}
-
-	.reader__draft-hint {
-		display: block;
-		padding-inline: var(--space-4);
-		color: var(--text-muted);
-		font-size: var(--text-xs);
-	}
-
-	.reader__draft-trigger:hover {
-		background: var(--surface-hover);
-	}
-
-	.reader__draft-trigger:focus-visible {
-		outline: 2px solid var(--accent);
-		outline-offset: 3px;
+	.reader__draft-content {
+		grid-column: 1 / -1;
+		grid-row: 2;
 	}
 
 	.reader__draft-form {
 		display: grid;
-		grid-column: 1 / -1;
-		grid-row: 2;
 		gap: var(--space-2);
 		padding: var(--space-2);
 	}
@@ -570,16 +616,16 @@
 			transition: transform 260ms ease;
 		}
 
-		.reader__settings-content[data-state='open'] {
-			animation: reader-settings-open 340ms cubic-bezier(0.2, 0.65, 0.3, 1);
+		.reader__collapsible-content[data-state='open'] {
+			animation: reader-panel-open 340ms cubic-bezier(0.2, 0.65, 0.3, 1);
 		}
 
-		.reader__settings-content[data-state='closed'] {
-			animation: reader-settings-close 160ms ease-in;
+		.reader__collapsible-content[data-state='closed'] {
+			animation: reader-panel-close 160ms ease-in;
 		}
 	}
 
-	@keyframes reader-settings-open {
+	@keyframes reader-panel-open {
 		from {
 			block-size: 0;
 			overflow: clip;
@@ -591,7 +637,7 @@
 		}
 	}
 
-	@keyframes reader-settings-close {
+	@keyframes reader-panel-close {
 		from {
 			block-size: var(--reka-collapsible-content-height);
 			overflow: clip;
@@ -697,12 +743,31 @@
 		margin-block-start: 1em;
 	}
 
+	.reader__chapter-title {
+		margin-block-end: var(--space-3);
+		font-family: var(--font-family-display);
+		font-size: var(--text-lg);
+		line-height: var(--line-height-heading);
+	}
+
 	.reader__pagination {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: var(--space-2);
+		justify-content: center;
+		gap: var(--space-3);
+		max-inline-size: var(--reader-width);
 		margin-block-start: var(--space-4);
+		font-variant-numeric: tabular-nums;
+	}
+
+	.reader__pagination-kind {
+		position: absolute;
+		block-size: 1px;
+		inline-size: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
 	}
 
 	.reader__back {
@@ -717,19 +782,45 @@
 		grid-template: none / minmax(0, 1fr);
 	}
 
-	.reader--empty .reader__title,
+	.reader--empty .reader__heading,
 	.reader--empty .reader__sidebar {
 		grid-area: auto;
 	}
 
+	@media (width > 70rem) {
+		:global(html:has(.reader)) {
+			overflow-y: scroll;
+		}
+	}
+
 	@media (width <= 70rem) {
 		.reader {
-			grid-template-areas: 'title' 'author' 'sidebar' 'article' 'back';
-			grid-template-columns: minmax(0, 1fr);
+			grid-template: 'heading' 'sidebar' 'article' 'back' / minmax(0, 1fr);
 		}
 
 		.reader--empty {
 			grid-template-areas: none;
+		}
+
+		.reader__sidebar {
+			gap: var(--space-4);
+		}
+	}
+
+	@container (18.5rem <= inline-size < 19.5rem) {
+		.reader__tools {
+			--reader-tool-inset: var(--space-1);
+		}
+	}
+
+	@container (inline-size < 18.5rem) {
+		.reader__tools {
+			grid-template-columns: minmax(0, 1fr);
+		}
+
+		.reader__draft-content,
+		.reader__file {
+			grid-area: auto;
 		}
 	}
 
@@ -738,16 +829,8 @@
 			display: none;
 		}
 
-		.reader__tools {
-			grid-template-columns: repeat(2, minmax(0, 1fr));
-		}
-
-		.reader__draft-trigger,
-		.reader__draft-hint {
-			padding-inline: var(--space-2);
-		}
-
-		.reader__article {
+		.reader__article,
+		.reader__pagination {
 			max-inline-size: none;
 		}
 	}

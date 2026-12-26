@@ -36,6 +36,10 @@ export function paginateReadingText(
 	return { pageStarts, text }
 }
 
+export function splitReadingParagraphs(text: string) {
+	return text.split(/\r?\n(?:[^\S\r\n]*\r?\n)+/)
+}
+
 function findPageBreak(text: string, start: number, limit: number) {
 	const minimum = start + pageSize / 2
 	const tail = text.slice(minimum, limit)

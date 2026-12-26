@@ -1,6 +1,7 @@
 <script setup lang="ts">
 	import { annotate } from 'rough-notation'
 
+	import { useSectionScroll } from '@/common/composables/useSectionScroll'
 	import homePhoto from '@/common/images/reading-table.jpg'
 	import BaseButton from '@/common/ui/BaseButton.vue'
 	import BaseTextarea from '@/common/ui/BaseTextarea.vue'
@@ -21,7 +22,7 @@
 		settingsStorageMessage,
 	} = useReadingSession()
 	await restorePersonalDocument()
-	const router = useRouter()
+	const { cancelSectionScroll, scrollToSection } = useSectionScroll()
 	const sizePercent = computed(() =>
 		Number((settings.value.size * 100).toFixed(2)),
 	)
@@ -29,87 +30,14 @@
 	const heroEmphasis = useTemplateRef('heroEmphasis')
 	const heroAnnotation = shallowRef<ReturnType<typeof annotate>>()
 	const introRevealed = ref(false)
-	const sectionScroll = { frame: 0, restoreManualHistory: false }
 	const revealFrame = shallowRef(0)
 
-	function cancelSectionScroll() {
-		cancelAnimationFrame(sectionScroll.frame)
-		sectionScroll.frame = 0
-	}
-
-	function scrollToSection(event: MouseEvent) {
-		const link = event.currentTarget
-		if (
-			!(link instanceof HTMLAnchorElement) ||
-			event.defaultPrevented ||
-			event.button !== 0 ||
-			event.altKey ||
-			event.ctrlKey ||
-			event.metaKey ||
-			event.shiftKey ||
-			motionPreference.matches
-		) {
-			return
-		}
-
-		const target = document.querySelector<HTMLElement>(link.hash)
-		const scroller = document.scrollingElement
-		if (!target || !scroller) return
-
-		event.preventDefault()
-		cancelSectionScroll()
-
-		const start = window.scrollY
-		const margin =
-			Number(
-				getComputedStyle(target).scrollMarginBlockStart.replace(/px$/u, ''),
-			) || 0
-		const top = start + target.getBoundingClientRect().top - margin
-		const end = Math.max(
-			0,
-			Math.min(top, scroller.scrollHeight - scroller.clientHeight),
-		)
-		const distance = end - start
-
-		if (window.location.hash !== link.hash) {
-			if (window.history.scrollRestoration === 'manual') {
-				sectionScroll.restoreManualHistory = true
-				window.history.scrollRestoration = 'auto'
-			}
-			const path = router.options.history.location.split('#', 1)[0]
-			router.options.history.push(`${path}${link.hash}`)
-		}
-
-		target.focus({ preventScroll: true })
-		if (Math.abs(distance) < 1) return
-
-		const duration = Math.max(480, Math.min(780, Math.abs(distance) * 0.6))
-		const startedAt = performance.now()
-		const animate = (time: number) => {
-			const progress = Math.min(1, Math.max(0, time - startedAt) / duration)
-			const eased = (1 - Math.cos(progress * Math.PI)) / 2
-			window.scrollTo({ behavior: 'instant', top: start + distance * eased })
-
-			sectionScroll.frame = progress < 1 ? requestAnimationFrame(animate) : 0
-		}
-
-		sectionScroll.frame = requestAnimationFrame(animate)
-	}
-
 	onMounted(() => {
-		window.addEventListener('popstate', cancelSectionScroll)
 		revealFrame.value = requestAnimationFrame(() => {
 			introRevealed.value = true
 		})
 	})
-	onBeforeUnmount(() => {
-		window.removeEventListener('popstate', cancelSectionScroll)
-		cancelAnimationFrame(revealFrame.value)
-		cancelSectionScroll()
-		if (sectionScroll.restoreManualHistory) {
-			window.history.scrollRestoration = 'manual'
-		}
-	})
+	onBeforeUnmount(() => cancelAnimationFrame(revealFrame.value))
 
 	onMounted(() => {
 		const element = heroEmphasis.value
