@@ -7,6 +7,7 @@
 
 	const { openFile } = useReadingSession()
 	const input = useTemplateRef<HTMLInputElement>('input')
+	const trigger = useTemplateRef('trigger')
 	const limitId = useId()
 	const opening = ref(false)
 	const message = ref('')
@@ -36,6 +37,11 @@
 
 	onBeforeUnmount(() => controller.abort())
 
+	function dismissMessage() {
+		message.value = ''
+		trigger.value?.$el.focus()
+	}
+
 	async function importFile(file: File) {
 		const result = await importReadingFile(file, controller.signal)
 		if (result === 'aborted' || controller.signal.aborted) return ''
@@ -64,6 +70,7 @@
 <template>
 	<div class="text-file-picker">
 		<BaseButton
+			ref="trigger"
 			variant="ghost"
 			class="text-file-picker__button"
 			type="button"
@@ -92,7 +99,7 @@
 
 		<BaseToast
 			:message="message"
-			@dismiss="message = ''"
+			@dismiss="dismissMessage"
 		/>
 	</div>
 </template>
@@ -105,23 +112,16 @@
 	.text-file-picker__button {
 		justify-content: flex-start;
 		inline-size: 100%;
-		padding-inline: var(--space-4);
+		padding-inline: var(--reader-tool-inset, var(--space-2));
 		color: var(--text);
 		line-height: var(--line-height-body);
 		text-align: start;
 	}
 
 	.text-file-picker__limit {
-		padding-inline: var(--space-4);
+		padding-inline: var(--reader-tool-inset, var(--space-2));
 		color: var(--text-muted);
 		font-size: var(--text-xs);
 		text-align: start;
-	}
-
-	@media (width <= 42rem) {
-		.text-file-picker__button,
-		.text-file-picker__limit {
-			padding-inline: var(--space-2);
-		}
 	}
 </style>

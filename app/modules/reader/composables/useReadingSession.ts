@@ -53,15 +53,17 @@ export function useReadingSession() {
 
 	async function restorePersonalDocument() {
 		if (document.value) return
+		let saved: ReadingDocument | undefined
 		try {
-			const saved = await readingDocuments.get(personalDocumentKey)
-			if (saved && !document.value) {
-				document.value = saved
-				draft.value = saved.text
-			}
+			saved = await readingDocuments.get(personalDocumentKey)
 			documentStorageFailed.value = false
 		} catch {
 			documentStorageFailed.value = true
+			return
+		}
+		if (saved && !document.value) {
+			document.value = saved
+			draft.value ||= saved.text
 		}
 	}
 

@@ -119,6 +119,16 @@
 
 	useHead(() => ({ title: `${document.value?.title ?? 'Читалка'} — Reeds` }))
 
+	async function submitDraft() {
+		if (!draft.value.trim() || openingDraft.value) return
+		const staysOnPage =
+			!route.params.id && !isFileRoute && route.query.example !== '1'
+		await openDraft()
+		if (!staysOnPage) return
+		draftOpen.value = false
+		heading.value?.focus({ preventScroll: true })
+	}
+
 	function toggleDraft() {
 		draftOpen.value = !draftOpen.value
 		if (draftOpen.value && !draft.value) void restorePersonalDocument()
@@ -151,20 +161,22 @@
 		class="reader"
 		:class="{ 'reader--empty': !document }"
 	>
-		<h1
-			ref="heading"
-			class="reader__title"
-			tabindex="-1"
-		>
-			{{ document?.title ?? 'Читалка' }}
-		</h1>
+		<header class="reader__heading">
+			<h1
+				ref="heading"
+				class="reader__title"
+				tabindex="-1"
+			>
+				{{ document?.title ?? 'Читалка' }}
+			</h1>
 
-		<p
-			v-if="catalogWork && document"
-			class="reader__author"
-		>
-			{{ catalogWork.author }}
-		</p>
+			<p
+				v-if="catalogWork && document"
+				class="reader__author"
+			>
+				{{ catalogWork.author }}
+			</p>
+		</header>
 
 		<aside
 			class="reader__sidebar"
@@ -278,7 +290,7 @@
 					v-show="draftOpen"
 					id="reader-draft-form"
 					class="reader__draft-form"
-					@submit.prevent="openDraft"
+					@submit.prevent="submitDraft"
 				>
 					<BaseTextarea
 						id="reader-draft"
@@ -416,8 +428,11 @@
 <style scoped>
 	.reader {
 		display: grid;
-		grid-template-areas: 'title sidebar' 'author sidebar' 'article sidebar' 'back sidebar';
-		grid-template-columns: minmax(0, 1fr) max-content;
+		grid-template:
+			'heading sidebar' max-content
+			'article sidebar' max-content
+			'back sidebar' minmax(max-content, 1fr)
+			/ minmax(0, 1fr) 20.5rem;
 		align-items: start;
 		max-inline-size: 60rem;
 		margin-inline: auto;
@@ -425,14 +440,16 @@
 		gap: var(--space-4) var(--space-6);
 	}
 
+	.reader__heading {
+		grid-area: heading;
+	}
+
 	.reader__title {
-		grid-area: title;
 		font-size: var(--text-xl);
 		line-height: var(--line-height-heading);
 	}
 
 	.reader__author {
-		grid-area: author;
 		color: var(--text-muted);
 	}
 
@@ -441,6 +458,7 @@
 		grid-area: sidebar;
 		gap: var(--space-3);
 		min-inline-size: 0;
+		container-type: inline-size;
 	}
 
 	.reader__file {
@@ -453,7 +471,8 @@
 
 	.reader__tools {
 		display: grid;
-		grid-template-columns: repeat(2, minmax(max-content, 1fr));
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		align-items: start;
 		gap: var(--space-1);
 		min-inline-size: 0;
 		padding: var(--space-2);
@@ -479,8 +498,6 @@
 	.reader__draft-option {
 		grid-column: 1;
 		grid-row: 1;
-		align-items: center;
-		align-self: start;
 		min-inline-size: 0;
 	}
 
@@ -489,17 +506,17 @@
 		align-items: center;
 		justify-content: flex-start;
 		inline-size: 100%;
-		padding: var(--space-2) var(--space-4);
+		padding: var(--space-2) var(--reader-tool-inset, var(--space-2));
 		color: var(--text);
 		font-weight: var(--font-weight-bold);
 		line-height: var(--line-height-body);
-		list-style: none;
+		text-align: start;
 		cursor: pointer;
 	}
 
 	.reader__draft-hint {
 		display: block;
-		padding-inline: var(--space-4);
+		padding-inline: var(--reader-tool-inset, var(--space-2));
 		color: var(--text-muted);
 		font-size: var(--text-xs);
 	}
@@ -717,15 +734,20 @@
 		grid-template: none / minmax(0, 1fr);
 	}
 
-	.reader--empty .reader__title,
+	.reader--empty .reader__heading,
 	.reader--empty .reader__sidebar {
 		grid-area: auto;
 	}
 
+	@media (width > 70rem) {
+		:global(html:has(.reader)) {
+			overflow-y: scroll;
+		}
+	}
+
 	@media (width <= 70rem) {
 		.reader {
-			grid-template-areas: 'title' 'author' 'sidebar' 'article' 'back';
-			grid-template-columns: minmax(0, 1fr);
+			grid-template: 'heading' 'sidebar' 'article' 'back' / minmax(0, 1fr);
 		}
 
 		.reader--empty {
@@ -733,18 +755,26 @@
 		}
 	}
 
+	@container (18.5rem <= inline-size < 19.5rem) {
+		.reader__tools {
+			--reader-tool-inset: var(--space-1);
+		}
+	}
+
+	@container (inline-size < 18.5rem) {
+		.reader__tools {
+			grid-template-columns: minmax(0, 1fr);
+		}
+
+		.reader__draft-form,
+		.reader__file {
+			grid-area: auto;
+		}
+	}
+
 	@media (width <= 42rem) {
 		.reader__width {
 			display: none;
-		}
-
-		.reader__tools {
-			grid-template-columns: repeat(2, minmax(0, 1fr));
-		}
-
-		.reader__draft-trigger,
-		.reader__draft-hint {
-			padding-inline: var(--space-2);
 		}
 
 		.reader__article {
