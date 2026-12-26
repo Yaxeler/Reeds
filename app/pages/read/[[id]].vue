@@ -12,6 +12,7 @@
 	import {
 		exampleDocument,
 		loadCatalogText,
+		ReadingActionButton,
 		readingCatalog,
 		readingLineWidths,
 		ReadingNumberControl,
@@ -129,10 +130,9 @@
 		heading.value?.focus({ preventScroll: true })
 	}
 
-	function toggleDraft() {
-		draftOpen.value = !draftOpen.value
-		if (draftOpen.value && !draft.value) void restorePersonalDocument()
-	}
+	watch(draftOpen, (open) => {
+		if (open && !draft.value) void restorePersonalDocument()
+	})
 
 	function turnPage(next: number, event: MouseEvent) {
 		goToPage(next)
@@ -205,7 +205,7 @@
 					/>
 				</CollapsibleTrigger>
 
-				<CollapsibleContent class="reader__settings-content">
+				<CollapsibleContent class="reader__collapsible-content">
 					<div class="reader__controls">
 						<p
 							v-if="settingsStorageMessage"
@@ -270,44 +270,45 @@
 				</CollapsibleContent>
 			</CollapsibleRoot>
 
-			<div class="reader__tools">
-				<div class="reader__draft-option">
-					<BaseButton
-						class="reader__draft-trigger"
-						variant="ghost"
-						type="button"
-						:aria-expanded="draftOpen"
-						aria-controls="reader-draft-form"
-						@click="toggleDraft"
-					>
-						Вставить текст
-					</BaseButton>
-
-					<span class="reader__draft-hint">Книга или статья</span>
-				</div>
-
-				<form
-					v-show="draftOpen"
-					id="reader-draft-form"
-					class="reader__draft-form"
-					@submit.prevent="submitDraft"
+			<CollapsibleRoot
+				v-model:open="draftOpen"
+				class="reader__tools"
+			>
+				<CollapsibleTrigger
+					as-child
+					class="reader__draft-trigger"
 				>
-					<BaseTextarea
-						id="reader-draft"
-						v-model="draft"
-						label="Текст для чтения"
-						placeholder="Вставьте сюда свой текст"
-						required
-						:rows="5"
+					<ReadingActionButton
+						description="Книга или статья"
+						label="Вставить текст"
 					/>
+				</CollapsibleTrigger>
 
-					<BaseButton
-						type="submit"
-						:disabled="!draft.trim() || openingDraft"
+				<CollapsibleContent
+					class="reader__collapsible-content reader__draft-content"
+					:inert="!draftOpen"
+				>
+					<form
+						class="reader__draft-form"
+						@submit.prevent="submitDraft"
 					>
-						Начать чтение
-					</BaseButton>
-				</form>
+						<BaseTextarea
+							id="reader-draft"
+							v-model="draft"
+							label="Текст для чтения"
+							placeholder="Вставьте сюда свой текст"
+							required
+							:rows="5"
+						/>
+
+						<BaseButton
+							type="submit"
+							:disabled="!draft.trim() || openingDraft"
+						>
+							Начать чтение
+						</BaseButton>
+					</form>
+				</CollapsibleContent>
 
 				<div class="reader__file">
 					<TextFilePicker />
@@ -319,7 +320,7 @@
 						Последний открытый файл
 					</NuxtLink>
 				</div>
-			</div>
+			</CollapsibleRoot>
 		</aside>
 
 		<template v-if="document">
@@ -495,45 +496,19 @@
 		text-align: center;
 	}
 
-	.reader__draft-option {
+	.reader__draft-trigger {
 		grid-column: 1;
 		grid-row: 1;
 		min-inline-size: 0;
 	}
 
-	.reader__draft-trigger {
-		display: flex;
-		align-items: center;
-		justify-content: flex-start;
-		inline-size: 100%;
-		padding: var(--space-2) var(--reader-tool-inset, var(--space-2));
-		color: var(--text);
-		font-weight: var(--font-weight-bold);
-		line-height: var(--line-height-body);
-		text-align: start;
-		cursor: pointer;
-	}
-
-	.reader__draft-hint {
-		display: block;
-		padding-inline: var(--reader-tool-inset, var(--space-2));
-		color: var(--text-muted);
-		font-size: var(--text-xs);
-	}
-
-	.reader__draft-trigger:hover {
-		background: var(--surface-hover);
-	}
-
-	.reader__draft-trigger:focus-visible {
-		outline: 2px solid var(--accent);
-		outline-offset: 3px;
+	.reader__draft-content {
+		grid-column: 1 / -1;
+		grid-row: 2;
 	}
 
 	.reader__draft-form {
 		display: grid;
-		grid-column: 1 / -1;
-		grid-row: 2;
 		gap: var(--space-2);
 		padding: var(--space-2);
 	}
@@ -587,16 +562,16 @@
 			transition: transform 260ms ease;
 		}
 
-		.reader__settings-content[data-state='open'] {
-			animation: reader-settings-open 340ms cubic-bezier(0.2, 0.65, 0.3, 1);
+		.reader__collapsible-content[data-state='open'] {
+			animation: reader-panel-open 340ms cubic-bezier(0.2, 0.65, 0.3, 1);
 		}
 
-		.reader__settings-content[data-state='closed'] {
-			animation: reader-settings-close 160ms ease-in;
+		.reader__collapsible-content[data-state='closed'] {
+			animation: reader-panel-close 160ms ease-in;
 		}
 	}
 
-	@keyframes reader-settings-open {
+	@keyframes reader-panel-open {
 		from {
 			block-size: 0;
 			overflow: clip;
@@ -608,7 +583,7 @@
 		}
 	}
 
-	@keyframes reader-settings-close {
+	@keyframes reader-panel-close {
 		from {
 			block-size: var(--reka-collapsible-content-height);
 			overflow: clip;
@@ -753,6 +728,10 @@
 		.reader--empty {
 			grid-template-areas: none;
 		}
+
+		.reader__sidebar {
+			gap: var(--space-4);
+		}
 	}
 
 	@container (18.5rem <= inline-size < 19.5rem) {
@@ -766,7 +745,7 @@
 			grid-template-columns: minmax(0, 1fr);
 		}
 
-		.reader__draft-form,
+		.reader__draft-content,
 		.reader__file {
 			grid-area: auto;
 		}

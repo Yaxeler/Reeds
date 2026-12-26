@@ -1,14 +1,13 @@
 <script setup lang="ts">
-	import BaseButton from '@/common/ui/BaseButton.vue'
 	import BaseToast from '@/common/ui/BaseToast.vue'
 	import { useReadingSession } from '@/modules/reader/composables/useReadingSession'
+	import ReadingActionButton from '@/modules/reader/ui/ReadingActionButton.vue'
 	import { importReadingFile } from '@/modules/reader/utils/importReadingFile'
 	import { readingFileLimitMb } from '@/modules/reader/utils/readingFile'
 
 	const { openFile } = useReadingSession()
 	const input = useTemplateRef<HTMLInputElement>('input')
 	const trigger = useTemplateRef('trigger')
-	const limitId = useId()
 	const opening = ref(false)
 	const message = ref('')
 	const controller = new AbortController()
@@ -69,17 +68,13 @@
 
 <template>
 	<div class="text-file-picker">
-		<BaseButton
+		<ReadingActionButton
 			ref="trigger"
-			variant="ghost"
-			class="text-file-picker__button"
-			type="button"
-			:aria-describedby="limitId"
+			description="TXT, DOCX, PDF"
+			label="Открыть файл"
 			:aria-disabled="opening"
 			@click="!opening && input?.click()"
-		>
-			<span>Открыть файл</span>
-		</BaseButton>
+		/>
 
 		<input
 			ref="input"
@@ -90,38 +85,9 @@
 			@change="onChange"
 		/>
 
-		<span
-			:id="limitId"
-			class="text-file-picker__limit"
-		>
-			TXT, DOCX, PDF
-		</span>
-
 		<BaseToast
 			:message="message"
 			@dismiss="dismissMessage"
 		/>
 	</div>
 </template>
-
-<style scoped>
-	.text-file-picker {
-		display: grid;
-	}
-
-	.text-file-picker__button {
-		justify-content: flex-start;
-		inline-size: 100%;
-		padding-inline: var(--reader-tool-inset, var(--space-2));
-		color: var(--text);
-		line-height: var(--line-height-body);
-		text-align: start;
-	}
-
-	.text-file-picker__limit {
-		padding-inline: var(--reader-tool-inset, var(--space-2));
-		color: var(--text-muted);
-		font-size: var(--text-xs);
-		text-align: start;
-	}
-</style>
