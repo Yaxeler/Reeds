@@ -1,4 +1,7 @@
-import { readingCatalog } from './app/modules/reader/constants/catalog'
+import {
+	catalogGenres,
+	readingCatalog,
+} from './app/modules/reader/constants/catalog'
 
 export default defineNuxtConfig({
 	compatibilityDate: '2025-07-15',
@@ -35,6 +38,7 @@ export default defineNuxtConfig({
 		prerender: {
 			routes: [
 				'/catalog',
+				...catalogGenres.map(({ id }) => `/catalog/${id}`),
 				'/read',
 				'/setup',
 				...readingCatalog.map(({ id }) => `/read/${id}`),

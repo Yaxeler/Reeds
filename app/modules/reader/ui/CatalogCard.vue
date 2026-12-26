@@ -6,6 +6,8 @@
 
 	const props = defineProps<{
 		compact?: boolean
+		heading?: 'h2' | 'h3'
+		hideGenre?: boolean
 		tabindex?: number
 		work: CatalogWork
 	}>()
@@ -42,30 +44,27 @@
 			</div>
 
 			<div class="catalog-card__details">
-				<p class="catalog-card__genre">{{ genreLabel }}</p>
+				<p
+					v-if="!hideGenre"
+					class="catalog-card__genre"
+				>
+					{{ genreLabel }}
+				</p>
 
-				<h3
+				<component
+					:is="heading ?? 'h3'"
 					:id="titleId"
 					class="catalog-card__title"
 				>
 					<span class="catalog-card__title-text">{{ work.title }}</span>
-				</h3>
+				</component>
 
-				<div class="catalog-card__byline">
-					<p
-						:id="authorId"
-						class="catalog-card__author"
-					>
-						{{ work.author }}
-					</p>
-
-					<Icon
-						class="catalog-card__arrow"
-						name="lucide:arrow-up-right"
-						mode="svg"
-						aria-hidden="true"
-					/>
-				</div>
+				<p
+					:id="authorId"
+					class="catalog-card__author"
+				>
+					{{ work.author }}
+				</p>
 
 				<p
 					v-if="!compact"
@@ -201,17 +200,5 @@
 
 	.catalog-card__description {
 		margin-block-start: var(--space-2);
-	}
-
-	.catalog-card__byline {
-		display: flex;
-		align-items: start;
-		justify-content: space-between;
-		gap: var(--space-1);
-	}
-
-	.catalog-card__arrow {
-		flex: none;
-		color: var(--accent);
 	}
 </style>

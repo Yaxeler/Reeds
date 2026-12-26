@@ -1,15 +1,28 @@
 <script setup lang="ts">
+	import type {
+		CatalogGenre,
+		CatalogWork,
+	} from '@/modules/reader/constants/catalog'
+
 	import BaseButton from '@/common/ui/BaseButton.vue'
 	import CatalogCard from '@/modules/reader/ui/CatalogCard.vue'
 	import { selectCatalogWorks } from '@/modules/reader/utils/catalogSelection'
 
-	const featuredWorks = selectCatalogWorks()
+	const props = defineProps<{
+		genre?: { id: CatalogGenre; label: string; works: CatalogWork[] }
+	}>()
+
+	const featuredWorks = props.genre?.works ?? selectCatalogWorks()
+	const headingId = props.genre?.id ?? 'featured'
+	const viewportId = `${headingId}-works`
 	const viewport = useTemplateRef('viewport')
 	const track = useTemplateRef('track')
 	const rotationButton = useTemplateRef('rotationButton')
 	const motionPreference = matchMedia('(prefers-reduced-motion: reduce)')
 	const reducedMotion = ref(motionPreference.matches)
-	const isPlaying = ref(!motionPreference.matches)
+	const isPlaying = ref(!props.genre && !motionPreference.matches)
+	const atStart = ref(true)
+	const atEnd = ref(false)
 	const isVisible = ref(false)
 	const isHovered = ref(false)
 	const autoplaySpeed = 24
@@ -17,6 +30,7 @@
 	const manualScroll = { frame: 0, pendingSteps: 0 }
 
 	function browse(direction: -1 | 1) {
+		if (props.genre && (direction < 0 ? atStart.value : atEnd.value)) return
 		pause()
 		manualScroll.pendingSteps = Math.max(
 			-featuredWorks.length,
@@ -116,9 +130,11 @@
 	}
 
 	function pauseOnFocus(event: FocusEvent) {
+		const target = event.target
 		if (
-			event.target !== rotationButton.value ||
-			rotationButton.value?.matches(':focus-visible')
+			!(target instanceof HTMLButtonElement) ||
+			target !== rotationButton.value?.$el ||
+			target.matches(':focus-visible')
 		) {
 			pause()
 		}
@@ -157,6 +173,14 @@
 	function trackHover(event: PointerEvent) {
 		isHovered.value =
 			event.type === 'pointerenter' && event.pointerType === 'mouse'
+	}
+
+	function updateGenreControls() {
+		const container = viewport.value
+		if (!container || !props.genre) return
+		atStart.value = container.scrollLeft <= 1
+		atEnd.value =
+			container.scrollLeft >= container.scrollWidth - container.clientWidth - 1
 	}
 
 	watchEffect(
@@ -227,6 +251,13 @@
 
 	onMounted(() => {
 		motionPreference.addEventListener('change', syncMotion)
+		if (props.genre && viewport.value) {
+			const observer = new ResizeObserver(updateGenreControls)
+			observer.observe(viewport.value)
+			updateGenreControls()
+			onBeforeUnmount(() => observer.disconnect())
+			return
+		}
 		const observer = new IntersectionObserver(
 			([entry]) => {
 				isVisible.value = (entry?.intersectionRatio ?? 0) >= 0.25
@@ -246,7 +277,8 @@
 <template>
 	<section
 		class="catalog-carousel"
-		aria-labelledby="featured"
+		:aria-labelledby="headingId"
+		:class="{ 'catalog-carousel--genre': genre }"
 	>
 		<div
 			class="catalog-carousel__inner"
@@ -255,14 +287,17 @@
 			<div class="catalog-carousel__header">
 				<div>
 					<h2
-						id="featured"
+						:id="headingId"
 						class="catalog-carousel__title"
 						tabindex="-1"
 					>
-						Полка для чтения
+						{{ genre?.label ?? 'Полка для чтения' }}
 					</h2>
 
-					<p class="catalog-carousel__description">
+					<p
+						v-if="!genre"
+						class="catalog-carousel__description"
+					>
 						Стихи, басни, сказки и рассказы русских классиков.
 					</p>
 				</div>
@@ -271,8 +306,13 @@
 					as-child
 					variant="outline"
 				>
-					<NuxtLink to="/catalog">
-						Весь каталог
+					<NuxtLink
+						:aria-label="
+							genre ? `Все произведения жанра «${genre.label}»` : undefined
+						"
+						:to="genre ? `/catalog/${genre.id}` : '/catalog'"
+					>
+						{{ genre ? 'Все произведения жанра' : 'Весь каталог' }}
 						<Icon
 							name="lucide:arrow-up-right"
 							mode="svg"
@@ -280,78 +320,79 @@
 						/>
 					</NuxtLink>
 				</BaseButton>
+			</div>
 
-				<div class="catalog-carousel__controls">
-					<button
-						v-if="!reducedMotion"
-						ref="rotationButton"
-						class="catalog-carousel__control"
-						:aria-label="
-							isPlaying
-								? 'Приостановить автопрокрутку'
-								: 'Включить автопрокрутку'
-						"
-						aria-controls="featured-works"
-						type="button"
-						@click="toggleAutoplay"
-					>
-						<Transition
-							name="catalog-carousel-icon"
-							mode="out-in"
-						>
-							<Icon
-								:key="isPlaying ? 'pause' : 'play'"
-								:name="isPlaying ? 'lucide:pause' : 'lucide:play'"
-								mode="svg"
-								aria-hidden="true"
-							/>
-						</Transition>
-					</button>
-
-					<button
-						class="catalog-carousel__control"
-						aria-label="Предыдущие произведения"
-						aria-controls="featured-works"
-						type="button"
-						@click="browse(-1)"
+			<div class="catalog-carousel__controls">
+				<BaseButton
+					v-if="!genre && !reducedMotion"
+					ref="rotationButton"
+					variant="icon"
+					:aria-label="
+						isPlaying ? 'Приостановить автопрокрутку' : 'Включить автопрокрутку'
+					"
+					:aria-controls="viewportId"
+					type="button"
+					@click="toggleAutoplay"
+				>
+					<Transition
+						name="catalog-carousel-icon"
+						mode="out-in"
 					>
 						<Icon
-							name="lucide:arrow-left"
+							:key="isPlaying ? 'pause' : 'play'"
+							:name="isPlaying ? 'lucide:pause' : 'lucide:play'"
 							mode="svg"
 							aria-hidden="true"
 						/>
-					</button>
+					</Transition>
+				</BaseButton>
 
-					<button
-						class="catalog-carousel__control"
-						aria-label="Следующие произведения"
-						aria-controls="featured-works"
-						type="button"
-						@click="browse(1)"
-					>
-						<Icon
-							name="lucide:arrow-right"
-							mode="svg"
-							aria-hidden="true"
-						/>
-					</button>
-				</div>
+				<BaseButton
+					variant="icon"
+					aria-label="Предыдущие произведения"
+					:aria-controls="viewportId"
+					:aria-disabled="genre ? atStart : undefined"
+					type="button"
+					@click="browse(-1)"
+				>
+					<Icon
+						name="lucide:arrow-left"
+						mode="svg"
+						aria-hidden="true"
+					/>
+				</BaseButton>
+
+				<BaseButton
+					variant="icon"
+					aria-label="Следующие произведения"
+					:aria-controls="viewportId"
+					:aria-disabled="genre ? atEnd : undefined"
+					type="button"
+					@click="browse(1)"
+				>
+					<Icon
+						name="lucide:arrow-right"
+						mode="svg"
+						aria-hidden="true"
+					/>
+				</BaseButton>
 			</div>
 
 			<div
-				id="featured-works"
+				:id="viewportId"
 				ref="viewport"
 				class="catalog-carousel__viewport"
 				tabindex="-1"
 				@focusin="focusBook"
 				@pointerdown.passive="releaseTrack"
+				@scroll.passive="updateGenreControls"
 				@wheel.passive="pauseOnWheel"
 			>
 				<ul
 					ref="track"
 					class="catalog-carousel__track"
 				>
-					<template v-for="copy in reducedMotion ? 1 : 2">
+					<template v-for="copy in genre || reducedMotion ? 1 : 2">
 						<li
 							v-for="work in featuredWorks"
 							:key="`${copy}-${work.id}`"
@@ -362,6 +403,7 @@
 							<CatalogCard
 								:work="work"
 								:tabindex="copy === 2 ? -1 : 0"
+								:hide-genre="Boolean(genre)"
 								compact
 								@keydown.left="focusAdjacentBook($event, -1)"
 								@keydown.right="focusAdjacentBook($event, 1)"
@@ -383,21 +425,41 @@
 	}
 
 	.catalog-carousel__inner {
+		display: grid;
+		grid-template: 'header controls' 'viewport viewport' / minmax(0, 1fr) auto;
 		max-inline-size: 64rem;
 		margin-inline: auto;
 		padding: clamp(var(--space-4), 3vw, var(--space-6)) var(--space-4);
+		gap: var(--space-3);
 	}
 
 	.catalog-carousel__header {
 		display: flex;
+		grid-area: header;
 		flex-wrap: wrap;
 		align-items: end;
 		gap: var(--space-3);
-		margin-block-end: var(--space-3);
 	}
 
 	.catalog-carousel__header > :first-child {
 		flex: 1 1 19rem;
+	}
+
+	.catalog-carousel--genre {
+		border-block-end: 0;
+		background: transparent;
+	}
+
+	.catalog-carousel--genre .catalog-carousel__inner {
+		padding: 0;
+	}
+
+	.catalog-carousel--genre .catalog-carousel__header {
+		align-items: center;
+	}
+
+	.catalog-carousel--genre .catalog-carousel__header > :first-child {
+		flex-basis: 9rem;
 	}
 
 	.catalog-carousel__title {
@@ -416,37 +478,16 @@
 
 	.catalog-carousel__controls {
 		display: flex;
+		grid-area: controls;
+		align-self: end;
 		gap: var(--space-2);
 	}
 
-	.catalog-carousel__control {
-		display: grid;
-		block-size: max(44px, 2.5rem);
-		inline-size: max(44px, 2.5rem);
-		border: 1px solid var(--control-border);
-		border-radius: 50%;
-		background: var(--icon-control-bg);
-		color: var(--accent);
-		place-items: center;
-	}
-
-	.catalog-carousel__control:hover {
-		border-color: var(--accent);
-		background: var(--surface-hover);
+	.catalog-carousel--genre .catalog-carousel__controls {
+		align-self: center;
 	}
 
 	@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-		.catalog-carousel__control {
-			transition:
-				background-color 180ms ease-out,
-				border-color 180ms ease-out,
-				transform 180ms ease-out;
-		}
-
-		.catalog-carousel__control:hover {
-			transform: scale(var(--hover-scale));
-		}
-
 		.catalog-carousel-icon-enter-active,
 		.catalog-carousel-icon-leave-active {
 			transition:
@@ -461,12 +502,8 @@
 		}
 	}
 
-	.catalog-carousel__control:focus-visible {
-		outline: 2px solid var(--accent);
-		outline-offset: 3px;
-	}
-
 	.catalog-carousel__viewport {
+		grid-area: viewport;
 		overflow-x: auto;
 		overscroll-behavior-inline: contain;
 		scroll-behavior: smooth;
@@ -506,6 +543,15 @@
 	}
 
 	@media (width <= 34rem) {
+		.catalog-carousel__inner {
+			grid-template: 'header' 'viewport' 'controls' / minmax(0, 1fr);
+			row-gap: var(--space-2);
+		}
+
+		.catalog-carousel__controls {
+			justify-self: center;
+		}
+
 		.catalog-carousel__track {
 			grid-auto-columns: max(10rem, var(--visible-width) * 0.63);
 		}
