@@ -1,5 +1,6 @@
 <script setup lang="ts">
 	import BaseButton from '@/common/ui/BaseButton.vue'
+	import BaseToast from '@/common/ui/BaseToast.vue'
 	import { useReadingSession } from '@/modules/reader/composables/useReadingSession'
 	import { importReadingFile } from '@/modules/reader/utils/importReadingFile'
 	import { readingFileLimitMb } from '@/modules/reader/utils/readingFile'
@@ -63,13 +64,14 @@
 <template>
 	<div class="text-file-picker">
 		<BaseButton
-			variant="outline"
+			variant="ghost"
+			class="text-file-picker__button"
 			type="button"
 			:aria-describedby="limitId"
 			:aria-disabled="opening"
 			@click="!opening && input?.click()"
 		>
-			Открыть файл
+			<span>Открыть файл</span>
 		</BaseButton>
 
 		<input
@@ -85,36 +87,41 @@
 			:id="limitId"
 			class="text-file-picker__limit"
 		>
-			TXT, DOCX, PDF · до {{ readingFileLimitMb }} МБ
+			TXT, DOCX, PDF
 		</span>
 
-		<p
-			class="text-file-picker__status"
-			role="status"
-		>
-			{{ message }}
-		</p>
+		<BaseToast
+			:message="message"
+			@dismiss="message = ''"
+		/>
 	</div>
 </template>
 
 <style scoped>
 	.text-file-picker {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: var(--space-2);
+		display: grid;
+	}
+
+	.text-file-picker__button {
+		justify-content: flex-start;
+		inline-size: 100%;
+		padding-inline: var(--space-4);
+		color: var(--text);
+		line-height: var(--line-height-body);
+		text-align: start;
 	}
 
 	.text-file-picker__limit {
+		padding-inline: var(--space-4);
 		color: var(--text-muted);
-		font-size: var(--text-sm);
+		font-size: var(--text-xs);
+		text-align: start;
 	}
 
-	.text-file-picker__status {
-		flex-basis: 100%;
-	}
-
-	.text-file-picker__status:empty {
-		position: absolute;
+	@media (width <= 42rem) {
+		.text-file-picker__button,
+		.text-file-picker__limit {
+			padding-inline: var(--space-2);
+		}
 	}
 </style>

@@ -8,6 +8,7 @@
 	import type { ReadingDocument } from '@/modules/reader'
 
 	import BaseButton from '@/common/ui/BaseButton.vue'
+	import BaseTextarea from '@/common/ui/BaseTextarea.vue'
 	import {
 		exampleDocument,
 		loadCatalogText,
@@ -40,9 +41,12 @@
 	const {
 		document: pastedDocument,
 		documentStorageFailed,
+		draft,
 		fileDocument,
 		fileStorageFailed,
 		hasSavedFile,
+		openDraft,
+		openingDraft,
 		restoreOpenedFile,
 		restorePersonalDocument,
 		settings,
@@ -88,6 +92,7 @@
 		isPageReload,
 	)
 	const settingsOpen = ref(false)
+	const draftOpen = ref(false)
 	const paragraphs = computed(() => {
 		const current = document.value
 		if (!current) return []
@@ -114,6 +119,11 @@
 
 	useHead(() => ({ title: `${document.value?.title ?? 'Читалка'} — Reeds` }))
 
+	function toggleDraft() {
+		draftOpen.value = !draftOpen.value
+		if (draftOpen.value && !draft.value) void restorePersonalDocument()
+	}
+
 	function turnPage(next: number, event: MouseEvent) {
 		goToPage(next)
 		if (event.detail === 0) heading.value?.focus({ preventScroll: true })
@@ -126,7 +136,7 @@
 			})
 		}
 		if (!document.value) window.scrollTo({ behavior: 'instant', top: 0 })
-		settingsOpen.value = matchMedia('(width > 42rem)').matches
+		settingsOpen.value = matchMedia('(width > 70rem)').matches
 		if (isPageReload) return
 
 		const frame = requestAnimationFrame(() =>
@@ -223,6 +233,7 @@
 								<label
 									v-for="(label, mode) in readingLineWidths"
 									:key="mode"
+									class="reader__width-choice"
 								>
 									<input
 										v-model="settings.lineWidth"
@@ -230,31 +241,72 @@
 										name="reader-line-width"
 										type="radio"
 									/>
-									{{ label }}
+
+									<span>{{ label }}</span>
 								</label>
 							</div>
 						</fieldset>
+
+						<BaseButton
+							as-child
+							variant="ghost"
+							class="reader__setup"
+						>
+							<NuxtLink :to="setupLocation">Подбор настроек</NuxtLink>
+						</BaseButton>
 					</div>
 				</CollapsibleContent>
 			</CollapsibleRoot>
 
-			<BaseButton
-				as-child
-				variant="ghost"
-				class="reader__setup"
-			>
-				<NuxtLink :to="setupLocation">Подобрать настройки</NuxtLink>
-			</BaseButton>
+			<div class="reader__tools">
+				<div class="reader__draft-option">
+					<BaseButton
+						class="reader__draft-trigger"
+						variant="ghost"
+						type="button"
+						:aria-expanded="draftOpen"
+						aria-controls="reader-draft-form"
+						@click="toggleDraft"
+					>
+						Вставить текст
+					</BaseButton>
 
-			<div class="reader__file">
-				<TextFilePicker />
+					<span class="reader__draft-hint">Книга или статья</span>
+				</div>
 
-				<NuxtLink
-					v-if="!isFileRoute && (fileDocument || savedFileAvailable)"
-					:to="{ path: '/read', query: { file: '1' } }"
+				<form
+					v-show="draftOpen"
+					id="reader-draft-form"
+					class="reader__draft-form"
+					@submit.prevent="openDraft"
 				>
-					Последний открытый файл
-				</NuxtLink>
+					<BaseTextarea
+						id="reader-draft"
+						v-model="draft"
+						label="Текст для чтения"
+						placeholder="Вставьте сюда свой текст"
+						required
+						:rows="5"
+					/>
+
+					<BaseButton
+						type="submit"
+						:disabled="!draft.trim() || openingDraft"
+					>
+						Начать чтение
+					</BaseButton>
+				</form>
+
+				<div class="reader__file">
+					<TextFilePicker />
+
+					<NuxtLink
+						v-if="!isFileRoute && (fileDocument || savedFileAvailable)"
+						:to="{ path: '/read', query: { file: '1' } }"
+					>
+						Последний открытый файл
+					</NuxtLink>
+				</div>
 			</div>
 		</aside>
 
@@ -325,22 +377,16 @@
 				</nav>
 			</div>
 
-			<div class="reader__back">
+			<div
+				v-if="catalogWork"
+				class="reader__back"
+			>
 				<BaseButton
 					as-child
 					variant="outline"
 				>
-					<NuxtLink :to="catalogWork ? '/catalog' : '/'">
-						{{ catalogWork ? 'К каталогу' : 'К вводу текста' }}
-					</NuxtLink>
+					<NuxtLink to="/catalog">К каталогу</NuxtLink>
 				</BaseButton>
-
-				<a
-					v-if="catalogWork"
-					:href="catalogWork.source"
-				>
-					Источник текста
-				</a>
 			</div>
 		</template>
 
@@ -355,10 +401,13 @@
 				Текст не найден. Выберите произведение в каталоге на главной.
 			</p>
 
-			<p v-else>Откройте файл или вставьте свой текст на главной.</p>
+			<p v-else>Откройте файл или вставьте свой текст.</p>
 
-			<NuxtLink :to="route.params.id ? '/catalog' : '/'">
-				{{ route.params.id ? 'К каталогу' : 'На главную' }}
+			<NuxtLink
+				v-if="route.params.id"
+				to="/catalog"
+			>
+				К каталогу
 			</NuxtLink>
 		</template>
 	</section>
@@ -368,7 +417,7 @@
 	.reader {
 		display: grid;
 		grid-template-areas: 'title sidebar' 'author sidebar' 'article sidebar' 'back sidebar';
-		grid-template-columns: minmax(0, 1fr) minmax(12rem, 15rem);
+		grid-template-columns: minmax(0, 1fr) max-content;
 		align-items: start;
 		max-inline-size: 60rem;
 		margin-inline: auto;
@@ -396,8 +445,21 @@
 
 	.reader__file {
 		display: grid;
-		justify-items: start;
+		grid-column: 2;
+		grid-row: 1;
 		gap: var(--space-2);
+		min-inline-size: 0;
+	}
+
+	.reader__tools {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(max-content, 1fr));
+		gap: var(--space-1);
+		min-inline-size: 0;
+		padding: var(--space-2);
+		border: 1px solid var(--border);
+		border-radius: var(--radius-panel);
+		background: var(--surface);
 	}
 
 	.reader__settings {
@@ -408,7 +470,55 @@
 	}
 
 	.reader__setup {
-		justify-self: start;
+		justify-content: center;
+		inline-size: 100%;
+		color: var(--text);
+		text-align: center;
+	}
+
+	.reader__draft-option {
+		grid-column: 1;
+		grid-row: 1;
+		align-items: center;
+		align-self: start;
+		min-inline-size: 0;
+	}
+
+	.reader__draft-trigger {
+		display: flex;
+		align-items: center;
+		justify-content: flex-start;
+		inline-size: 100%;
+		padding: var(--space-2) var(--space-4);
+		color: var(--text);
+		font-weight: var(--font-weight-bold);
+		line-height: var(--line-height-body);
+		list-style: none;
+		cursor: pointer;
+	}
+
+	.reader__draft-hint {
+		display: block;
+		padding-inline: var(--space-4);
+		color: var(--text-muted);
+		font-size: var(--text-xs);
+	}
+
+	.reader__draft-trigger:hover {
+		background: var(--surface-hover);
+	}
+
+	.reader__draft-trigger:focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: 3px;
+	}
+
+	.reader__draft-form {
+		display: grid;
+		grid-column: 1 / -1;
+		grid-row: 2;
+		gap: var(--space-2);
+		padding: var(--space-2);
 	}
 
 	.reader__summary {
@@ -508,20 +618,65 @@
 	.reader__width-options {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 0 var(--space-3);
+		gap: 0 var(--space-4);
+		margin-block-start: var(--space-1);
 	}
 
-	.reader__width-options label {
+	.reader__width-choice {
 		display: inline-flex;
 		align-items: center;
-		gap: var(--space-1);
-		min-block-size: 2rem;
+		gap: var(--space-2);
+		min-block-size: 2.5rem;
 		cursor: pointer;
 	}
 
-	.reader__width-options input {
+	.reader__width-choice input {
+		appearance: none;
+		block-size: 1.1rem;
+		inline-size: 1.1rem;
 		margin: 0;
-		accent-color: var(--accent);
+		border: 1px solid var(--control-border);
+		border-radius: 50%;
+		background: var(--surface);
+		box-shadow: inset 0 0 0 0 var(--accent);
+		forced-color-adjust: auto;
+	}
+
+	.reader__width-choice input:checked {
+		border-color: var(--accent);
+		box-shadow: inset 0 0 0 0.3rem var(--accent);
+	}
+
+	.reader__width-choice:hover span {
+		color: var(--accent);
+	}
+
+	.reader__width-choice input:checked + span {
+		color: var(--accent);
+		font-weight: var(--font-weight-bold);
+	}
+
+	.reader__width-choice input:focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: 2px;
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		.reader__width-choice input {
+			transition:
+				border-color 180ms ease-out,
+				box-shadow 180ms ease-out;
+		}
+
+		.reader__width-choice span {
+			transition: color 180ms ease-out;
+		}
+	}
+
+	@media (forced-colors: active) {
+		.reader__width-choice input {
+			appearance: auto;
+		}
 	}
 
 	.reader__content {
@@ -567,22 +722,33 @@
 		grid-area: auto;
 	}
 
-	@media (width <= 42rem) {
+	@media (width <= 70rem) {
 		.reader {
 			grid-template-areas: 'title' 'author' 'sidebar' 'article' 'back';
 			grid-template-columns: minmax(0, 1fr);
 		}
 
+		.reader--empty {
+			grid-template-areas: none;
+		}
+	}
+
+	@media (width <= 42rem) {
 		.reader__width {
 			display: none;
 		}
 
-		.reader__article {
-			max-inline-size: none;
+		.reader__tools {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
 		}
 
-		.reader--empty {
-			grid-template-areas: none;
+		.reader__draft-trigger,
+		.reader__draft-hint {
+			padding-inline: var(--space-2);
+		}
+
+		.reader__article {
+			max-inline-size: none;
 		}
 	}
 </style>

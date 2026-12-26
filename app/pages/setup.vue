@@ -157,7 +157,7 @@
 
 			<BaseButton
 				as-child
-				variant="ghost"
+				variant="outline"
 			>
 				<NuxtLink :to="returnTo">Выйти из мастера</NuxtLink>
 			</BaseButton>
@@ -295,7 +295,6 @@
 		align-items: baseline;
 		justify-content: space-between;
 		gap: var(--space-2);
-		padding-block-end: var(--space-4);
 	}
 
 	.setup__title {
@@ -333,7 +332,7 @@
 	.setup__options {
 		display: grid;
 		grid-template-columns: repeat(3, minmax(0, 1fr));
-		gap: var(--space-3);
+		gap: var(--space-4);
 	}
 
 	.setup__options--width {
@@ -354,7 +353,7 @@
 		align-content: start;
 		justify-items: start;
 		gap: var(--space-1);
-		border-radius: var(--radius-control);
+		border-radius: var(--radius-panel);
 		border-color: var(--control-border);
 		box-shadow: 0 2px 6px color-mix(in srgb, var(--text) 7%, transparent);
 		text-align: start;
@@ -377,7 +376,6 @@
 	}
 
 	.setup__sample {
-		max-inline-size: var(--reader-width);
 		font-size: calc(var(--reader-size) * var(--setup-sample-scale));
 		letter-spacing: var(--reader-letter-spacing);
 		line-height: var(--reader-leading);
@@ -387,6 +385,7 @@
 
 	.setup__options--width .setup__sample {
 		inline-size: 100%;
+		max-inline-size: var(--reader-width);
 		font-size: min(
 			calc(var(--reader-size) * var(--setup-sample-scale)),
 			1.2rem
@@ -417,7 +416,8 @@
 		.setup__option {
 			transition:
 				border-color 180ms ease-out,
-				box-shadow 180ms ease-out;
+				box-shadow 180ms ease-out,
+				transform 180ms ease-out;
 		}
 
 		.setup__intro,
@@ -435,13 +435,19 @@
 		}
 	}
 
+	@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+		.setup__option:hover {
+			transform: scale(var(--hover-scale));
+		}
+	}
+
 	@media (width <= 42rem) {
-		.setup__options {
-			grid-template-columns: minmax(0, 1fr);
+		.setup__intro {
+			row-gap: var(--space-4);
 		}
 
-		.setup__sample {
-			max-inline-size: none;
+		.setup__options {
+			grid-template-columns: minmax(0, 1fr);
 		}
 	}
 
@@ -449,10 +455,6 @@
 		.setup {
 			gap: var(--space-2);
 			padding-block: var(--space-2);
-		}
-
-		.setup__intro {
-			padding-block-end: var(--space-2);
 		}
 
 		.setup__title {
