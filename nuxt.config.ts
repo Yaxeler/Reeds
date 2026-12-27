@@ -11,6 +11,19 @@ export default defineNuxtConfig({
 
 	css: ['@/core/assets/styles/main.css'],
 
+	app: {
+		head: {
+			link: [
+				{
+					href: `${process.env.NUXT_APP_BASE_URL || '/'}favicon.png`,
+					rel: 'icon',
+					sizes: '32x32',
+					type: 'image/png',
+				},
+			],
+		},
+	},
+
 	devtools: { enabled: true },
 
 	dir: {
