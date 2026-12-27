@@ -11,19 +11,6 @@ export default defineNuxtConfig({
 
 	css: ['@/core/assets/styles/main.css'],
 
-	app: {
-		head: {
-			link: [
-				{
-					href: `${process.env.NUXT_APP_BASE_URL || '/'}favicon.png`,
-					rel: 'icon',
-					sizes: '32x32',
-					type: 'image/png',
-				},
-			],
-		},
-	},
-
 	devtools: { enabled: true },
 
 	dir: {
@@ -45,7 +32,22 @@ export default defineNuxtConfig({
 		scan: false,
 	},
 
-	modules: ['@nuxt/eslint', '@pinia/nuxt', '@nuxt/icon'],
+	modules: [
+		'@nuxt/eslint',
+		'@pinia/nuxt',
+		'@nuxt/icon',
+		(_options, nuxt) => {
+			const { baseURL, head } = nuxt.options.app
+			const links = (head.link ??= [])
+
+			links.push({
+				href: `${baseURL.replace(/\/$/, '')}/favicon.png`,
+				rel: 'icon',
+				sizes: '32x32',
+				type: 'image/png',
+			})
+		},
+	],
 
 	nitro: {
 		prerender: {
