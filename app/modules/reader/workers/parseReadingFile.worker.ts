@@ -2,8 +2,8 @@ import mammoth from 'mammoth'
 
 import type { ReadingFileResult } from '@/modules/reader/utils/readingFile'
 
+import { parseDocxHtml } from '@/modules/reader/utils/parseDocxHtml'
 import { parseTextFile } from '@/modules/reader/utils/parseTextFile'
-import { paginateReadingText } from '@/modules/reader/utils/readingFile'
 
 addEventListener(
 	'message',
@@ -28,6 +28,14 @@ async function readDocx(arrayBuffer: ArrayBuffer): Promise<ReadingFileResult> {
 	) {
 		return 'protectedDocx'
 	}
-	const { value } = await mammoth.extractRawText({ arrayBuffer })
-	return paginateReadingText(value)
+	const { value } = await mammoth.convertToHtml(
+		{ arrayBuffer },
+		{
+			convertImage: mammoth.images.imgElement(() =>
+				Promise.resolve({ src: '' }),
+			),
+			includeEmbeddedStyleMap: false,
+		},
+	)
+	return parseDocxHtml(value)
 }

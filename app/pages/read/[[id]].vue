@@ -12,6 +12,7 @@
 	import BaseTextarea from '@/common/ui/BaseTextarea.vue'
 	import {
 		exampleDocument,
+		getReadingPageBlocks,
 		loadCatalogDocument,
 		ReadingActionButton,
 		readingCatalog,
@@ -19,7 +20,7 @@
 		ReadingNumberControl,
 		readingSettingLimits,
 		readingStyle,
-		splitReadingParagraphs,
+		ReadingTable,
 		TextFilePicker,
 		useReadingProgress,
 		useReadingSession,
@@ -111,19 +112,11 @@
 	const settingsOpen = ref(false)
 	const draftOpen = ref(false)
 	const pageAnimation = shallowRef<Animation>()
-	const paragraphs = computed(() => {
+	const blocks = computed(() => {
 		const current = document.value
 		if (!current) return []
-		const text = current.pageStarts
-			? current.text
-					.slice(
-						current.pageStarts[page.value],
-						current.pageStarts[page.value + 1],
-					)
-					.trim()
-			: current.text
-		const paragraphs = splitReadingParagraphs(text)
-		return hasChapters.value ? paragraphs.slice(1) : paragraphs
+		const pageBlocks = getReadingPageBlocks(current, page.value)
+		return hasChapters.value ? pageBlocks.slice(1) : pageBlocks
 	})
 	const readerStyle = computed(() => readingStyle(settings.value))
 	const setupLocation = computed(() => {
@@ -416,13 +409,23 @@
 						Глава {{ page + 1 }}
 					</h2>
 
-					<p
-						v-for="(paragraph, index) in paragraphs"
+					<template
+						v-for="(block, index) in blocks"
 						:key="index"
-						class="reader__paragraph"
 					>
-						{{ paragraph }}
-					</p>
+						<ReadingTable
+							v-if="block.type === 'table'"
+							class="reader__table"
+							:table="block"
+						/>
+
+						<p
+							v-else
+							class="reader__paragraph"
+						>
+							{{ block.text }}
+						</p>
+					</template>
 				</article>
 
 				<nav
@@ -707,7 +710,10 @@
 		white-space: pre-wrap;
 	}
 
-	.reader__paragraph + .reader__paragraph {
+	.reader__paragraph + .reader__paragraph,
+	.reader__paragraph + .reader__table,
+	.reader__table + .reader__paragraph,
+	.reader__table + .reader__table {
 		margin-block-start: 1em;
 	}
 
