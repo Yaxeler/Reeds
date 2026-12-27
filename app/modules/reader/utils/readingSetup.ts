@@ -27,8 +27,10 @@ export const setupOptionLabels: Record<Setting, string[]> = {
 	size: ['Мельче', 'Средний', 'Крупнее'],
 }
 
+export const sizeStep: SetupStep = { distance: 25, setting: 'size' }
+
 export const setupSteps: SetupStep[] = [
-	{ distance: 25, setting: 'size' },
+	sizeStep,
 	{ distance: 5, setting: 'leading' },
 	{ distance: 8, setting: 'letterSpacing' },
 ]

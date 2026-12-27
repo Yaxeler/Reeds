@@ -1,30 +1,39 @@
 <script setup lang="ts">
 	import { annotate } from 'rough-notation'
 
+	import { useLayoutViewport } from '@/common/composables/useLayoutViewport'
 	import { useSectionScroll } from '@/common/composables/useSectionScroll'
 	import homePhoto from '@/common/images/reading-table.jpg'
 	import BaseButton from '@/common/ui/BaseButton.vue'
 	import BaseTextarea from '@/common/ui/BaseTextarea.vue'
 	import {
 		CatalogCarousel,
+		defaultReadingSettings,
+		getSetupOptions,
+		getSetupSettings,
 		readingSettingLimits,
+		readingStyle,
+		setupOptionLabels,
+		sizeStep,
 		useReadingSession,
 	} from '@/modules/reader'
 
-	const {
-		document: savedDocument,
-		draft,
-		openDraft,
-		openExample,
-		openingDraft,
-		restorePersonalDocument,
-		settings,
-		settingsStorageMessage,
-	} = useReadingSession()
-	await restorePersonalDocument()
+	const { openPreview } = useReadingSession()
+	const viewport = useLayoutViewport()
+	const draft = ref('')
+	const previewSize = ref(defaultReadingSettings.size)
+	const setupSizeExamples = getSetupOptions(
+		defaultReadingSettings,
+		sizeStep,
+	).map((value, index) => ({
+		label: setupOptionLabels.size[index],
+		style: readingStyle(
+			getSetupSettings(defaultReadingSettings, [sizeStep], [value]),
+		),
+	}))
 	const { cancelSectionScroll, scrollToSection } = useSectionScroll()
 	const sizePercent = computed(() =>
-		Number((settings.value.size * 100).toFixed(2)),
+		Number((previewSize.value * 100).toFixed(2)),
 	)
 	const motionPreference = matchMedia('(prefers-reduced-motion: reduce)')
 	const heroEmphasis = useTemplateRef('heroEmphasis')
@@ -60,7 +69,7 @@
 		meta: [
 			{
 				content:
-					'Бесплатная читалка с настройками текста и каталогом русской классики. Откройте произведение или вставьте свой текст.',
+					'Бесплатная читалка с настройками текста и библиотекой русской классики. Откройте произведение или вставьте свой текст.',
 				name: 'description',
 			},
 		],
@@ -71,7 +80,10 @@
 <template>
 	<div
 		class="home"
-		:class="{ 'home--revealed': introRevealed }"
+		:class="{
+			'home--mobile': viewport.isMobile,
+			'home--revealed': introRevealed,
+		}"
 		@touchstart.passive="cancelSectionScroll"
 		@wheel.passive="cancelSectionScroll"
 	>
@@ -94,7 +106,7 @@
 				</p>
 
 				<p class="home__description">
-					Выберите книгу из каталога или вставьте свой текст. Настройте размер
+					Выберите книгу из библиотеки или вставьте свой текст. Настройте размер
 					букв, интервалы и ширину строки.
 				</p>
 
@@ -121,7 +133,7 @@
 							href="#featured"
 							@click="scrollToSection"
 						>
-							Выбрать из каталога
+							Выбрать из библиотеки
 						</a>
 					</BaseButton>
 				</div>
@@ -165,7 +177,7 @@
 						<h3 class="home__step-title">Выберите текст</h3>
 
 						<p class="home__step-description">
-							Откройте произведение из каталога или вставьте свой текст.
+							Откройте произведение из библиотеки или вставьте свой текст.
 						</p>
 					</div>
 				</li>
@@ -222,13 +234,12 @@
 				</h2>
 
 				<p class="home__description">
-					Вставьте отрывок книги, статьи или учебника. В этом браузере
-					сохранится последний текст, который вы открыли из этой формы.
+					Вставьте отрывок книги, статьи или учебника.
 				</p>
 
 				<form
 					class="home__form"
-					@submit.prevent="openDraft"
+					@submit.prevent="openPreview(draft)"
 				>
 					<BaseTextarea
 						id="reading-draft"
@@ -240,14 +251,10 @@
 					/>
 
 					<BaseButton
-						:disabled="!draft.trim() || openingDraft"
+						:disabled="!draft.trim()"
 						type="submit"
 					>
-						{{
-							draft.trim() === savedDocument?.text
-								? 'Открыть сохранённый текст'
-								: 'Начать чтение'
-						}}
+						Начать чтение
 						<Icon
 							name="lucide:arrow-right"
 							mode="svg"
@@ -270,7 +277,7 @@
 
 				<input
 					id="preview-size"
-					v-model.number="settings.size"
+					v-model.number="previewSize"
 					class="home__range"
 					:aria-valuetext="`${sizePercent}%`"
 					v-bind="readingSettingLimits.size"
@@ -278,28 +285,61 @@
 				/>
 
 				<p
-					v-if="settingsStorageMessage"
-					role="status"
-				>
-					{{ settingsStorageMessage }}
-				</p>
-
-				<p
 					class="home__sample"
-					:style="{ fontSize: `${settings.size}rem` }"
+					:style="{ fontSize: `${previewSize}rem` }"
 				>
 					Утром река была совершенно тихой. На воде лежал лёгкий туман, и
 					дальний берег едва угадывался за камышами.
 				</p>
+			</div>
+		</section>
 
-				<BaseButton
-					:disabled="openingDraft"
-					variant="outline"
-					type="button"
-					@click="openExample"
-				>
-					Открыть пример
-				</BaseButton>
+		<section
+			class="home__setup"
+			aria-labelledby="reading-setup"
+		>
+			<h2
+				id="reading-setup"
+				class="home__heading"
+			>
+				Мастер настроек чтения
+			</h2>
+
+			<div class="home__setup-panel">
+				<p class="home__setup-description">
+					Сравните короткие отрывки и выберите, какой вариант читать удобнее.
+					Мастер поможет подобрать размер текста, расстояние между буквами и
+					строками. Выбранные настройки можно применить в читалке.
+				</p>
+
+				<div class="home__setup-visual">
+					<ul
+						class="home__setup-examples"
+						aria-label="Примеры размера текста"
+					>
+						<li
+							v-for="{ label, style } in setupSizeExamples"
+							:key="label"
+							class="home__setup-example"
+							:style="style"
+						>
+							<span class="home__setup-label">{{ label }}</span>
+
+							<p class="home__setup-passage">Свет в окнах.</p>
+						</li>
+					</ul>
+
+					<BaseButton as-child>
+						<NuxtLink to="/setup">
+							Подобрать настройки
+							<Icon
+								name="lucide:arrow-right"
+								mode="svg"
+								aria-hidden="true"
+							/>
+						</NuxtLink>
+					</BaseButton>
+				</div>
 			</div>
 		</section>
 	</div>
@@ -460,9 +500,9 @@
 
 	.home__step-copy {
 		display: grid;
-		grid-template-columns: minmax(10rem, 0.85fr) minmax(0, 1fr);
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
 		align-items: center;
-		gap: var(--space-4);
+		gap: var(--space-1) var(--space-4);
 	}
 
 	.home__step-description {
@@ -527,7 +567,6 @@
 		align-content: center;
 		min-block-size: 6rem;
 		inline-size: 100%;
-		margin-block-end: var(--space-3);
 		padding: var(--space-4);
 		border: 1px solid var(--border);
 		border-radius: var(--radius-panel);
@@ -535,41 +574,106 @@
 		overflow-wrap: anywhere;
 	}
 
-	@media (width <= 42rem) {
-		.home__hero,
-		.home__workbench {
-			grid-template-columns: minmax(0, 1fr);
-		}
+	.home__setup {
+		display: grid;
+		gap: var(--space-4);
+		max-inline-size: 64rem;
+		margin-inline: auto;
+		padding: 0 var(--space-4) clamp(var(--space-6), 6vw, 4.5rem);
+	}
 
-		.home__actions {
-			display: grid;
-			grid-template-columns: minmax(0, 1fr);
-			inline-size: 100%;
-			max-inline-size: 24rem;
-			margin-inline: auto;
-		}
+	.home__setup-panel {
+		display: grid;
+		grid-template: 'visual description' / minmax(0, 1.15fr) minmax(0, 1fr);
+		align-items: center;
+		gap: clamp(var(--space-5), 4vw, calc(2 * var(--space-5)));
+		padding: clamp(var(--space-4), 4vw, calc(2 * var(--space-5)));
+		border: 1px solid var(--border);
+		border-radius: var(--radius-panel);
+		background: var(--surface);
+	}
 
-		.home__actions :deep(.base-button) {
-			inline-size: 100%;
-		}
+	.home__setup-visual {
+		display: grid;
+		grid-area: visual;
+		justify-items: start;
+		gap: var(--space-3);
+	}
 
-		.home__form > :deep(.base-button),
-		.home__preview :deep(.base-button) {
-			inline-size: 100%;
-		}
+	.home__setup-description {
+		grid-area: description;
+		max-inline-size: 36ch;
+		color: var(--text-muted);
+		font-size: var(--text-lg);
+	}
 
-		.home__steps {
-			grid-template-columns: minmax(0, 1fr);
-			gap: var(--space-5);
-		}
+	.home__setup-examples {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--space-2);
+		inline-size: 100%;
+		margin: 0;
+		padding: 0;
+	}
 
-		.home__step-copy {
-			grid-template-columns: minmax(0, 1fr);
-			gap: var(--space-1);
-		}
+	.home__setup-example {
+		display: grid;
+		align-content: start;
+		gap: var(--space-1);
+		padding: var(--space-2) var(--space-3);
+		border: 1px solid var(--control-border);
+		border-radius: var(--radius-panel);
+		background: var(--bg);
+	}
 
-		.home__hero-photo {
-			aspect-ratio: 1.63;
-		}
+	.home__setup-label {
+		color: var(--accent);
+		font-size: var(--text-sm);
+		font-weight: var(--font-weight-bold);
+	}
+
+	.home__setup-passage {
+		font-size: var(--reader-size);
+		line-height: var(--reader-leading);
+		overflow-wrap: anywhere;
+	}
+
+	.home--mobile .home__hero,
+	.home--mobile .home__workbench {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.home--mobile .home__setup-panel {
+		grid-template: 'description' 'visual' / minmax(0, 1fr);
+	}
+
+	.home--mobile .home__actions {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		inline-size: 100%;
+		max-inline-size: 24rem;
+		margin-inline: auto;
+	}
+
+	.home--mobile .home__actions :deep(.base-button) {
+		inline-size: 100%;
+	}
+
+	.home--mobile .home__form > :deep(.base-button) {
+		inline-size: 100%;
+	}
+
+	.home--mobile .home__steps {
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--space-5);
+	}
+
+	.home--mobile .home__step-copy {
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--space-1);
+	}
+
+	.home--mobile .home__hero-photo {
+		aspect-ratio: 1.63;
 	}
 </style>

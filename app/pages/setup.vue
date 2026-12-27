@@ -3,6 +3,7 @@
 
 	import type { SetupValue } from '@/modules/reader'
 
+	import { useLayoutViewport } from '@/common/composables/useLayoutViewport'
 	import BaseButton from '@/common/ui/BaseButton.vue'
 	import {
 		getSetupOptions,
@@ -28,12 +29,12 @@
 	const returnTo = computed(() => {
 		const destination = route.query.returnTo
 		return typeof destination === 'string' &&
-			/^\/read(?:\/[a-z\d-]+|\?(?:example|file)=1)?$/u.test(destination)
+			/^\/read(?:\/[a-z\d-]+|\?(?:example|file|preview)=1)?$/u.test(destination)
 			? destination
 			: '/'
 	})
-	const wideScreen = matchMedia('(width > 42rem)')
-	const wide = ref(wideScreen.matches)
+	const viewport = useLayoutViewport()
+	const wide = computed(() => !viewport.value.isMobile)
 	const allSteps = [...setupSteps, widthStep]
 	const steps = computed(() => (wide.value ? allSteps : setupSteps))
 	const index = ref(0)
@@ -83,19 +84,16 @@
 	)
 
 	useHead({ title: 'Подбор настроек чтения — Reeds' })
-	function updateWidth(event: MediaQueryListEvent) {
-		const wasOnWidthStep = step.value?.setting === 'lineWidth'
-		const wasComplete = !step.value
-		wide.value = event.matches
-		if (wasComplete) index.value = steps.value.length
-		else if (wasOnWidthStep && !wide.value) {
+	watch(wide, (isWide, wasWide) => {
+		const previousStep = (wasWide ? allSteps : setupSteps)[index.value]
+		if (!previousStep) index.value = steps.value.length
+		else if (!isWide && previousStep.setting === 'lineWidth') {
 			decisions.value = decisions.value.slice(0, setupSteps.length)
 			void showStep(steps.value.length)
 		}
-	}
+	})
 
 	onMounted(() => {
-		wideScreen.addEventListener('change', updateWidth)
 		window.scrollTo({ behavior: 'instant', top: 0 })
 		title.value?.focus({ preventScroll: true })
 		if (!titleText.value) return
@@ -112,7 +110,6 @@
 		underline.show()
 		onBeforeUnmount(() => underline.remove())
 	})
-	onBeforeUnmount(() => wideScreen.removeEventListener('change', updateWidth))
 
 	async function apply() {
 		if (isApplying.value) return
@@ -142,6 +139,7 @@
 <template>
 	<section
 		class="setup"
+		:class="{ 'setup--mobile': !wide }"
 		aria-labelledby="setup-title"
 		:style="{ '--setup-sample-scale': sampleScale }"
 	>
@@ -186,11 +184,12 @@
 				class="setup__options"
 				:class="{ 'setup__options--width': step.setting === 'lineWidth' }"
 			>
-				<button
+				<BaseButton
 					v-for="choice in choices"
 					:key="choice.value"
 					class="setup__option"
 					type="button"
+					variant="outline"
 					:aria-label="choice.label"
 					@click="choose(choice.value)"
 				>
@@ -202,7 +201,7 @@
 					>
 						{{ passage }}
 					</span>
-				</button>
+				</BaseButton>
 			</div>
 
 			<div class="setup__actions">
@@ -339,7 +338,6 @@
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 	}
 
-	.setup__option,
 	.setup__preview {
 		min-inline-size: 0;
 		padding: var(--space-3) var(--space-4);
@@ -348,35 +346,29 @@
 		background: var(--surface);
 	}
 
-	.setup__option {
+	.setup__options > .setup__option {
 		display: grid;
-		align-content: start;
 		justify-items: start;
+		place-content: start stretch;
 		gap: var(--space-1);
-		border-radius: var(--radius-panel);
-		border-color: var(--control-border);
+		min-inline-size: 0;
+		padding: var(--space-3) var(--space-4);
 		box-shadow: 0 2px 6px color-mix(in srgb, var(--text) 7%, transparent);
 		text-align: start;
 	}
 
 	.setup__option:hover {
-		border-color: var(--accent);
 		box-shadow: 0 3px 9px color-mix(in srgb, var(--text) 10%, transparent);
 	}
 
-	.setup__option:focus-visible {
-		outline: 2px solid var(--accent);
-		outline-offset: 3px;
-	}
-
 	.setup__option-title {
-		color: var(--accent);
 		font-size: var(--text-sm);
-		font-weight: var(--font-weight-bold);
 	}
 
 	.setup__sample {
+		color: var(--text);
 		font-size: calc(var(--reader-size) * var(--setup-sample-scale));
+		font-weight: var(--font-weight-regular);
 		letter-spacing: var(--reader-letter-spacing);
 		line-height: var(--reader-leading);
 		overflow-wrap: anywhere;
@@ -413,13 +405,6 @@
 	}
 
 	@media (prefers-reduced-motion: no-preference) {
-		.setup__option {
-			transition:
-				border-color 180ms ease-out,
-				box-shadow 180ms ease-out,
-				transform 180ms ease-out;
-		}
-
 		.setup__intro,
 		.setup__option,
 		.setup__preview {
@@ -435,40 +420,32 @@
 		}
 	}
 
-	@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-		.setup__option:hover {
-			transform: scale(var(--hover-scale));
-		}
+	.setup--mobile .setup__intro {
+		row-gap: var(--space-4);
 	}
 
-	@media (width <= 42rem) {
-		.setup__intro {
-			row-gap: var(--space-4);
-		}
-
-		.setup__options {
-			grid-template-columns: minmax(0, 1fr);
-		}
+	.setup--mobile .setup__options {
+		grid-template-columns: minmax(0, 1fr);
 	}
 
-	@media (width > 42rem) and (height <= 50rem) {
-		.setup {
+	@media (height <= 50rem) {
+		.setup:not(.setup--mobile) {
 			gap: var(--space-2);
 			padding-block: var(--space-2);
 		}
 
-		.setup__title {
+		.setup:not(.setup--mobile) .setup__title {
 			font-size: clamp(1.75rem, 4vw, 2.4rem);
 		}
 
-		.setup__progress {
+		.setup:not(.setup--mobile) .setup__progress {
 			display: inline;
 			margin-block-end: 0;
 			margin-inline-end: var(--space-2);
 		}
 
-		.setup__option,
-		.setup__preview {
+		.setup:not(.setup--mobile) .setup__options > .setup__option,
+		.setup:not(.setup--mobile) .setup__preview {
 			padding-block: var(--space-2);
 		}
 	}

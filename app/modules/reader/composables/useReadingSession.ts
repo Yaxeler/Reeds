@@ -28,6 +28,10 @@ export function useReadingSession() {
 		'reading-document',
 		() => null,
 	)
+	const previewDocument = useState<null | ReadingDocument>(
+		'reading-preview',
+		() => null,
+	)
 	const fileDocument = useState<null | ReadingDocument>(
 		'reading-file',
 		() => null,
@@ -67,29 +71,42 @@ export function useReadingSession() {
 		}
 	}
 
-	async function openDraft() {
-		const text = draft.value.trim()
+	async function openDraft(value: string) {
+		const text = value.trim()
 		if (!text || openingDraft.value) return
 		openingDraft.value = true
-		const opened = matchingDocument(
-			document.value,
-			{ text, title: 'Ваш текст' },
-			'personal',
-		)
-		document.value = opened
 
 		try {
-			await saveDocument(personalDocumentKey, opened)
-			documentStorageFailed.value = false
-		} catch {
-			documentStorageFailed.value = true
-		}
+			await restorePersonalDocument()
+			const opened = matchingDocument(
+				document.value,
+				{ text, title: 'Ваш текст' },
+				'personal',
+			)
+			document.value = opened
+			draft.value = text
 
-		try {
+			try {
+				await saveDocument(personalDocumentKey, opened)
+				documentStorageFailed.value = false
+			} catch {
+				documentStorageFailed.value = true
+			}
 			return await navigateTo('/read')
 		} finally {
 			openingDraft.value = false
 		}
+	}
+
+	async function openPreview(value: string) {
+		const text = value.trim()
+		if (!text) return
+		previewDocument.value = matchingDocument(
+			previewDocument.value,
+			{ text, title: 'Ваш текст' },
+			'preview',
+		)
+		await navigateTo({ path: '/read', query: { preview: '1' } })
 	}
 
 	async function openFile(
@@ -126,9 +143,10 @@ export function useReadingSession() {
 		fileStorageFailed,
 		hasSavedFile,
 		openDraft,
-		openExample,
 		openFile,
 		openingDraft,
+		openPreview,
+		previewDocument,
 		restoreOpenedFile,
 		restorePersonalDocument,
 		settings,
@@ -158,10 +176,6 @@ function matchingDocument(
 	return { ...next, id }
 }
 
-function openExample() {
-	return navigateTo({ path: '/read', query: { example: '1' } })
-}
-
 async function saveDocument(key: string, opened: ReadingDocument) {
 	await readingDatabase.transaction(
 		'rw',
@@ -169,7 +183,7 @@ async function saveDocument(key: string, opened: ReadingDocument) {
 		readingPositions,
 		async () => {
 			const previous = await readingDocuments.get(key)
-			await readingDocuments.put(opened, key)
+			await readingDocuments.put(toRaw(opened), key)
 			if (previous && previous.id !== opened.id) {
 				await readingPositions.delete(previous.id)
 			}

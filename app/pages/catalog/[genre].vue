@@ -19,7 +19,7 @@
 	const works = readingCatalog.filter((work) => work.genre === genre.id)
 	const heading = useTemplateRef('heading')
 
-	useHead({ title: `${genre.label} — Каталог Reeds` })
+	useHead({ title: `${genre.label} — Библиотека Reeds` })
 
 	onMounted(() => heading.value?.focus({ preventScroll: true }))
 </script>
@@ -36,7 +36,7 @@
 					mode="svg"
 					aria-hidden="true"
 				/>
-				К каталогу
+				К библиотеке
 			</NuxtLink>
 		</BaseButton>
 

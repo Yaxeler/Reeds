@@ -7,6 +7,7 @@
 
 	import type { ReadingDocument, ReadingPosition } from '@/modules/reader'
 
+	import { useLayoutViewport } from '@/common/composables/useLayoutViewport'
 	import BaseButton from '@/common/ui/BaseButton.vue'
 	import BaseTextarea from '@/common/ui/BaseTextarea.vue'
 	import {
@@ -29,6 +30,7 @@
 			if (route.params.id) return route.path
 			if (route.query.file === '1') return route.path + '?file=1'
 			if (route.query.example === '1') return route.path + '?example=1'
+			if (route.query.preview === '1') return route.path + '?preview=1'
 			return route.path
 		},
 		scrollToTop: false,
@@ -43,22 +45,36 @@
 	const {
 		document: pastedDocument,
 		documentStorageFailed,
-		draft,
+		draft: personalDraft,
 		fileDocument,
 		fileStorageFailed,
 		hasSavedFile,
 		openDraft,
 		openingDraft,
+		previewDocument,
 		restoreOpenedFile,
 		restorePersonalDocument,
 		settings,
 		settingsStorageMessage,
 	} = useReadingSession()
 	const route = useRoute()
+	const viewport = useLayoutViewport()
 	const catalogWork = computed(() =>
 		readingCatalog.find(({ id }) => id === route.params.id),
 	)
 	const isFileRoute = !route.params.id && route.query.file === '1'
+	const isExampleRoute =
+		!route.params.id && !isFileRoute && route.query.example === '1'
+	const isPreviewRoute =
+		!route.params.id &&
+		!isFileRoute &&
+		!isExampleRoute &&
+		route.query.preview === '1'
+	const isPersonalRoute =
+		!route.params.id && !isFileRoute && !isExampleRoute && !isPreviewRoute
+	const draft = isPreviewRoute
+		? ref(previewDocument.value?.text ?? '')
+		: personalDraft
 	const { data: catalogDocument, status } = await useAsyncData(
 		() => `catalog-text:${catalogWork.value?.id ?? ''}`,
 		() =>
@@ -67,20 +83,18 @@
 				: Promise.resolve(null),
 	)
 	if (isFileRoute) await restoreOpenedFile()
-	else if (!route.params.id && route.query.example !== '1') {
-		await restorePersonalDocument()
-	}
+	else if (isPersonalRoute) await restorePersonalDocument()
 	const savedFileAvailable = ref(false)
 	const document = computed<null | ReadingDocument>(() => {
 		if (isFileRoute) return fileDocument.value
-		if (!route.params.id) {
-			return route.query.example === '1'
-				? exampleDocument
-				: pastedDocument.value
-		}
+		if (isExampleRoute) return exampleDocument
+		if (isPreviewRoute) return previewDocument.value
+		if (isPersonalRoute) return pastedDocument.value
 		return catalogDocument.value ?? null
 	})
-	const documentId = computed(() => document.value?.id)
+	const documentId = computed(() =>
+		isPreviewRoute ? undefined : document.value?.id,
+	)
 	const article = useTemplateRef<HTMLElement>('article')
 	const heading = useTemplateRef<HTMLElement>('heading')
 	const pageCount = computed(() => document.value?.pageStarts?.length ?? 1)
@@ -116,8 +130,10 @@
 		let returnTo = route.path.replace(/\/$/u, '')
 		if (isFileRoute) {
 			returnTo += '?file=1'
-		} else if (!route.params.id && route.query.example === '1') {
+		} else if (isExampleRoute) {
 			returnTo += '?example=1'
+		} else if (isPreviewRoute) {
+			returnTo += '?preview=1'
 		}
 		return { path: '/setup', query: { returnTo } }
 	})
@@ -135,23 +151,21 @@
 
 	async function submitDraft() {
 		if (!draft.value.trim() || openingDraft.value) return
-		const staysOnPage =
-			!route.params.id && !isFileRoute && route.query.example !== '1'
-		await openDraft()
-		if (!staysOnPage) return
+		await openDraft(draft.value)
+		if (!isPersonalRoute) return
 		draftOpen.value = false
 		heading.value?.focus({ preventScroll: true })
 	}
 
 	watch(draftOpen, (open) => {
-		if (open && !draft.value) void restorePersonalDocument()
+		if (open && !isPreviewRoute && !draft.value) void restorePersonalDocument()
 	})
 
 	async function turnPage(next: number, event: MouseEvent) {
 		const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches
-		const mobile = matchMedia(
-			'(width <= 42rem), (hover: none) and (pointer: coarse)',
-		).matches
+		const mobile =
+			viewport.value.isMobile ||
+			matchMedia('(hover: none) and (pointer: coarse)').matches
 		const direction = next > page.value ? 1 : -1
 		if (!(await goToPage(next, mobile && !reducedMotion))) return
 		if (event.detail === 0) heading.value?.focus({ preventScroll: true })
@@ -175,8 +189,10 @@
 				savedFileAvailable.value = exists
 			})
 		}
-		if (!document.value) window.scrollTo({ behavior: 'instant', top: 0 })
-		settingsOpen.value = matchMedia('(width > 70rem)').matches
+		if (isPreviewRoute || !document.value) {
+			window.scrollTo({ behavior: 'instant', top: 0 })
+		}
+		settingsOpen.value = viewport.value.isReaderSplit
 		if (isPageReload) return
 
 		const frame = requestAnimationFrame(() =>
@@ -189,7 +205,11 @@
 <template>
 	<section
 		class="reader"
-		:class="{ 'reader--empty': !document }"
+		:class="{
+			'reader--empty': !document,
+			'reader--mobile': viewport.isMobile,
+			'reader--stacked': !viewport.isReaderSplit,
+		}"
 	>
 		<header class="reader__heading">
 			<h1
@@ -217,25 +237,30 @@
 				v-model:open="settingsOpen"
 				class="reader__settings"
 			>
-				<CollapsibleTrigger class="reader__summary">
-					<Icon
-						class="reader__settings-icon"
-						name="lucide:sliders-horizontal"
-						mode="svg"
-						aria-hidden="true"
-					/>
+				<CollapsibleTrigger as-child>
+					<BaseButton
+						class="reader__summary"
+						type="button"
+						variant="ghost"
+					>
+						<Icon
+							name="lucide:sliders-horizontal"
+							mode="svg"
+							aria-hidden="true"
+						/>
 
-					<span>Настройки чтения</span>
+						<span>Настройки чтения</span>
 
-					<Icon
-						class="reader__chevron"
-						name="lucide:chevron-down"
-						mode="svg"
-						aria-hidden="true"
-					/>
+						<Icon
+							class="reader__chevron"
+							name="lucide:chevron-down"
+							mode="svg"
+							aria-hidden="true"
+						/>
+					</BaseButton>
 				</CollapsibleTrigger>
 
-				<CollapsibleContent class="reader__collapsible-content">
+				<CollapsibleContent class="collapsible-content">
 					<div class="reader__controls">
 						<p
 							v-if="settingsStorageMessage"
@@ -315,7 +340,7 @@
 				</CollapsibleTrigger>
 
 				<CollapsibleContent
-					class="reader__collapsible-content reader__draft-content"
+					class="collapsible-content reader__draft-content"
 					:inert="!draftOpen"
 				>
 					<form
@@ -335,7 +360,7 @@
 							type="submit"
 							:disabled="!draft.trim() || openingDraft"
 						>
-							Начать чтение
+							{{ isPreviewRoute ? 'Сохранить текст' : 'Начать чтение' }}
 						</BaseButton>
 					</form>
 				</CollapsibleContent>
@@ -367,14 +392,14 @@
 					v-else-if="documentStorageFailed && document === pastedDocument"
 					role="status"
 				>
-					Чтобы сохранить этот текст, разрешите браузеру хранить данные сайта.
+					Не удалось сохранить текст. Он доступен до перезагрузки страницы.
 				</p>
 
 				<p
 					v-else-if="progressStorageFailed"
 					role="status"
 				>
-					Чтобы сохранить место чтения, разрешите браузеру хранить данные сайта.
+					Не удалось сохранить место чтения.
 				</p>
 
 				<article
@@ -452,7 +477,7 @@
 					as-child
 					variant="outline"
 				>
-					<NuxtLink to="/catalog">К каталогу</NuxtLink>
+					<NuxtLink to="/catalog">К библиотеке</NuxtLink>
 				</BaseButton>
 			</div>
 		</template>
@@ -461,11 +486,11 @@
 			<p v-if="status === 'pending'">Загружаем текст…</p>
 
 			<p v-else-if="catalogWork">
-				Не удалось загрузить текст. Вернитесь в каталог и попробуйте снова.
+				Не удалось загрузить текст. Вернитесь в библиотеку и попробуйте снова.
 			</p>
 
 			<p v-else-if="route.params.id">
-				Текст не найден. Выберите произведение в каталоге на главной.
+				Текст не найден. Выберите произведение в библиотеке.
 			</p>
 
 			<p v-else>Откройте файл или вставьте свой текст.</p>
@@ -474,7 +499,7 @@
 				v-if="route.params.id"
 				to="/catalog"
 			>
-				К каталогу
+				К библиотеке
 			</NuxtLink>
 		</template>
 	</section>
@@ -513,6 +538,7 @@
 		grid-area: sidebar;
 		gap: var(--space-3);
 		min-inline-size: 0;
+		container-name: reader-sidebar;
 		container-type: inline-size;
 	}
 
@@ -544,10 +570,7 @@
 	}
 
 	.reader__setup {
-		justify-content: center;
 		inline-size: 100%;
-		color: var(--text);
-		text-align: center;
 	}
 
 	.reader__draft-trigger {
@@ -567,32 +590,13 @@
 		padding: var(--space-2);
 	}
 
-	.reader__summary {
+	.reader__settings .reader__summary {
 		display: grid;
 		grid-template-columns: auto minmax(0, 1fr) auto;
-		align-items: center;
-		gap: var(--space-2);
 		min-block-size: 2.75rem;
 		inline-size: 100%;
 		padding: var(--space-2) var(--space-3);
-		border-radius: var(--radius-panel);
-		color: var(--text);
-		font-weight: var(--font-weight-bold);
 		text-align: start;
-	}
-
-	.reader__summary:hover {
-		background: var(--surface-hover);
-	}
-
-	.reader__summary:focus-visible {
-		outline: 2px solid var(--accent);
-		outline-offset: 3px;
-	}
-
-	.reader__settings-icon,
-	.reader__chevron {
-		color: var(--accent);
 	}
 
 	.reader__summary[data-state='open'] .reader__chevron {
@@ -608,44 +612,8 @@
 	}
 
 	@media (prefers-reduced-motion: no-preference) {
-		.reader__summary {
-			transition: background-color 240ms ease;
-		}
-
 		.reader__chevron {
 			transition: transform 260ms ease;
-		}
-
-		.reader__collapsible-content[data-state='open'] {
-			animation: reader-panel-open 340ms cubic-bezier(0.2, 0.65, 0.3, 1);
-		}
-
-		.reader__collapsible-content[data-state='closed'] {
-			animation: reader-panel-close 160ms ease-in;
-		}
-	}
-
-	@keyframes reader-panel-open {
-		from {
-			block-size: 0;
-			overflow: clip;
-		}
-
-		to {
-			block-size: var(--reka-collapsible-content-height);
-			overflow: clip;
-		}
-	}
-
-	@keyframes reader-panel-close {
-		from {
-			block-size: var(--reka-collapsible-content-height);
-			overflow: clip;
-		}
-
-		to {
-			block-size: 0;
-			overflow: clip;
 		}
 	}
 
@@ -787,33 +755,29 @@
 		grid-area: auto;
 	}
 
-	@media (width > 70rem) {
-		:global(html:has(.reader)) {
-			overflow-y: scroll;
-		}
+	:global(html:has(.reader:not(.reader--stacked))) {
+		overflow-y: scroll;
 	}
 
-	@media (width <= 70rem) {
-		.reader {
-			grid-template: 'heading' 'sidebar' 'article' 'back' / minmax(0, 1fr);
-		}
-
-		.reader--empty {
-			grid-template-areas: none;
-		}
-
-		.reader__sidebar {
-			gap: var(--space-4);
-		}
+	.reader--stacked {
+		grid-template: 'heading' 'sidebar' 'article' 'back' / minmax(0, 1fr);
 	}
 
-	@container (18.5rem <= inline-size < 19.5rem) {
+	.reader--stacked.reader--empty {
+		grid-template-areas: none;
+	}
+
+	.reader--stacked .reader__sidebar {
+		gap: var(--space-4);
+	}
+
+	@container reader-sidebar (18.5rem <= inline-size < 19.5rem) {
 		.reader__tools {
 			--reader-tool-inset: var(--space-1);
 		}
 	}
 
-	@container (inline-size < 18.5rem) {
+	@container reader-sidebar (inline-size < 18.5rem) {
 		.reader__tools {
 			grid-template-columns: minmax(0, 1fr);
 		}
@@ -824,14 +788,12 @@
 		}
 	}
 
-	@media (width <= 42rem) {
-		.reader__width {
-			display: none;
-		}
+	.reader--mobile .reader__width {
+		display: none;
+	}
 
-		.reader__article,
-		.reader__pagination {
-			max-inline-size: none;
-		}
+	.reader--mobile .reader__article,
+	.reader--mobile .reader__pagination {
+		max-inline-size: none;
 	}
 </style>

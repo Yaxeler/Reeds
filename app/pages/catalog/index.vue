@@ -17,7 +17,7 @@
 			.slice(0, previewLimit),
 	}))
 
-	useHead({ title: 'Каталог — Reeds' })
+	useHead({ title: 'Библиотека книг — Reeds' })
 
 	onMounted(() => {
 		if (sections.every(({ id }) => route.hash !== `#${id}`)) return
@@ -34,7 +34,7 @@
 		@wheel.passive="cancelSectionScroll"
 	>
 		<header class="library__intro">
-			<h1 class="library__title">Каталог для чтения</h1>
+			<h1 class="library__title">Библиотека книг</h1>
 
 			<p class="library__description">
 				Выберите жанр или сразу откройте произведение в читалке.
@@ -62,20 +62,6 @@
 			:genre="genre"
 			class="library__section"
 		/>
-
-		<details class="library__sources">
-			<summary>Об изображениях</summary>
-
-			<p>Обложки специально созданы для Reeds с помощью ImageGen.</p>
-
-			<p>
-				<a
-					href="https://unsplash.com/photos/an-open-book-and-two-cups-of-coffee-on-a-blanket-wGCiYkChdpg"
-				>
-					Фотография на главной — Kat von Wood, Unsplash
-				</a>
-			</p>
-		</details>
 	</div>
 </template>
 
@@ -151,22 +137,9 @@
 		outline-offset: 2px;
 	}
 
-	.library__section,
-	.library__sources {
+	.library__section {
 		margin-block-start: var(--space-6);
 		padding-block-start: var(--space-4);
 		border-block-start: 1px solid var(--border);
-	}
-
-	.library__sources summary {
-		min-block-size: 44px;
-		padding-block: var(--space-1);
-		color: var(--accent);
-		font-weight: 600;
-		cursor: pointer;
-	}
-
-	.library__sources p + p {
-		margin-block-start: var(--space-2);
 	}
 </style>

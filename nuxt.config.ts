@@ -37,6 +37,7 @@ export default defineNuxtConfig({
 	nitro: {
 		prerender: {
 			routes: [
+				'/about',
 				'/catalog',
 				...catalogGenres.map(({ id }) => `/catalog/${id}`),
 				'/read',
