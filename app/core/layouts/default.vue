@@ -1,6 +1,20 @@
 <script setup lang="ts">
+	import {
+		DropdownMenuContent,
+		DropdownMenuItem,
+		DropdownMenuPortal,
+		DropdownMenuRoot,
+		DropdownMenuTrigger,
+	} from 'reka-ui'
+
 	type Theme = 'dark' | 'light' | 'system'
 
+	const navigationLinks = [
+		{ label: 'Библиотека', to: '/catalog' },
+		{ label: 'К чтению', to: '/read' },
+	]
+	const mobileViewport = matchMedia('(width <= 34rem)')
+	const isMobile = ref(mobileViewport.matches)
 	const storageKey = 'reeds-theme'
 	const theme = ref<Theme>('system')
 	const systemPreference = matchMedia('(prefers-color-scheme: dark)')
@@ -19,12 +33,18 @@
 		systemDark.value = event.matches
 	}
 
-	onMounted(() =>
-		systemPreference.addEventListener('change', updateSystemPreference),
-	)
-	onBeforeUnmount(() =>
-		systemPreference.removeEventListener('change', updateSystemPreference),
-	)
+	function updateViewport(event: MediaQueryListEvent) {
+		isMobile.value = event.matches
+	}
+
+	onMounted(() => {
+		systemPreference.addEventListener('change', updateSystemPreference)
+		mobileViewport.addEventListener('change', updateViewport)
+	})
+	onBeforeUnmount(() => {
+		systemPreference.removeEventListener('change', updateSystemPreference)
+		mobileViewport.removeEventListener('change', updateViewport)
+	})
 
 	let savedTheme: null | string = null
 	try {
@@ -67,7 +87,10 @@
 		Перейти к содержимому
 	</a>
 
-	<header class="layout-header">
+	<header
+		class="layout-header"
+		:class="{ 'layout-header--mobile': isMobile }"
+	>
 		<NuxtLink
 			class="layout-header__brand"
 			to="/"
@@ -83,14 +106,21 @@
 		</NuxtLink>
 
 		<nav
+			v-if="!isMobile"
 			class="layout-header__nav"
 			aria-label="Основная навигация"
 		>
-			<NuxtLink to="/catalog">Каталог</NuxtLink>
+			<NuxtLink
+				v-for="{ label, to } in navigationLinks"
+				:key="to"
+				:to="to"
+			>
+				{{ label }}
+			</NuxtLink>
 		</nav>
 
 		<button
-			class="layout-header__theme"
+			class="layout-header__control"
 			:class="{ 'layout-header__theme--dark': isDark }"
 			:aria-pressed="isDark"
 			aria-label="Тёмная тема"
@@ -111,6 +141,45 @@
 				aria-hidden="true"
 			/>
 		</button>
+
+		<DropdownMenuRoot
+			v-if="isMobile"
+			:modal="false"
+		>
+			<DropdownMenuTrigger
+				class="layout-header__control"
+				aria-label="Основная навигация"
+			>
+				<Icon
+					class="layout-header__menu-icon"
+					name="lucide:menu"
+					mode="svg"
+					aria-hidden="true"
+				/>
+			</DropdownMenuTrigger>
+
+			<DropdownMenuPortal>
+				<DropdownMenuContent
+					class="layout-header__menu"
+					align="end"
+					:side-offset="8"
+					:collision-padding="8"
+				>
+					<DropdownMenuItem
+						v-for="{ label, to } in navigationLinks"
+						:key="to"
+						as-child
+					>
+						<NuxtLink
+							class="layout-header__menu-link"
+							:to="to"
+						>
+							{{ label }}
+						</NuxtLink>
+					</DropdownMenuItem>
+				</DropdownMenuContent>
+			</DropdownMenuPortal>
+		</DropdownMenuRoot>
 	</header>
 
 	<main
@@ -138,8 +207,8 @@
 	}
 
 	.layout-header {
-		display: flex;
-		flex-wrap: wrap;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
 		align-items: center;
 		gap: var(--space-3);
 		max-inline-size: 64rem;
@@ -148,12 +217,17 @@
 		border-block-end: 1px solid var(--border);
 	}
 
+	.layout-header--mobile {
+		grid-template-columns: minmax(0, 1fr) auto auto;
+		gap: var(--space-2);
+	}
+
 	.layout-header__brand {
 		display: flex;
 		align-items: center;
 		gap: var(--space-2);
 		min-block-size: 44px;
-		margin-inline-end: auto;
+		justify-self: start;
 		font-family: var(--font-family-display);
 		font-size: var(--text-xl);
 		font-weight: var(--font-weight-bold);
@@ -171,6 +245,13 @@
 		color: var(--on-accent);
 		font-size: 1rem;
 		place-items: center;
+	}
+
+	.layout-header__nav {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: 0 clamp(var(--space-4), 5vw, var(--space-6));
 	}
 
 	.layout-header__nav a {
@@ -200,8 +281,9 @@
 		outline-offset: 4px;
 	}
 
-	.layout-header__theme {
+	.layout-header__control {
 		display: grid;
+		justify-self: end;
 		block-size: max(44px, 2.5rem);
 		inline-size: max(44px, 2.5rem);
 		border: 1px solid var(--control-border);
@@ -211,21 +293,95 @@
 		place-items: center;
 	}
 
-	.layout-header__theme:hover {
+	.layout-header__control:hover,
+	.layout-header__control[aria-expanded='true'] {
 		border-color: var(--accent);
 		background: var(--surface-hover);
 	}
 
-	.layout-header__theme:focus-visible {
+	.layout-header__control:focus-visible {
 		outline: 2px solid var(--accent);
 		outline-offset: 3px;
 	}
 
 	.layout-header__sun,
-	.layout-header__moon {
+	.layout-header__moon,
+	.layout-header__menu-icon {
 		grid-area: 1 / 1;
 		color: var(--accent);
 		font-size: var(--text-lg);
+	}
+
+	:global(.layout-header__menu) {
+		z-index: 2;
+		min-inline-size: 10rem;
+		padding: var(--space-1);
+		border: 1px solid var(--control-border);
+		border-radius: var(--radius-panel);
+		background: var(--surface);
+		box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 22%);
+	}
+
+	:global(.layout-header__menu[data-state='closed']) {
+		pointer-events: none;
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		:global(.layout-header__menu[data-state='open']) {
+			transform-origin: var(--reka-dropdown-menu-content-transform-origin);
+			animation: layout-menu-enter 180ms ease-out both;
+		}
+
+		:global(.layout-header__menu[data-state='closed']) {
+			transform-origin: var(--reka-dropdown-menu-content-transform-origin);
+			animation: layout-menu-exit 140ms ease-in both;
+		}
+	}
+
+	@keyframes layout-menu-enter {
+		from {
+			transform: scale(0.96);
+			opacity: 0;
+		}
+
+		to {
+			transform: scale(1);
+			opacity: 1;
+		}
+	}
+
+	@keyframes layout-menu-exit {
+		from {
+			transform: scale(1);
+			opacity: 1;
+		}
+
+		to {
+			transform: scale(0.96);
+			opacity: 0;
+		}
+	}
+
+	.layout-header__menu-link {
+		display: flex;
+		align-items: center;
+		min-block-size: 44px;
+		padding-inline: var(--space-3);
+		border-radius: calc(var(--radius-panel) - var(--space-1));
+		color: var(--text);
+		font-size: var(--text-sm);
+		font-weight: 600;
+		text-decoration: none;
+	}
+
+	.layout-header__menu-link[aria-current='page'] {
+		color: var(--accent);
+	}
+
+	.layout-header__menu-link[data-highlighted] {
+		outline: 2px solid var(--accent);
+		outline-offset: -2px;
+		background: var(--surface-hover);
 	}
 
 	@media (hover: hover) and (prefers-reduced-motion: no-preference) {
@@ -243,14 +399,14 @@
 				color 180ms ease-out;
 		}
 
-		.layout-header__theme {
+		.layout-header__control {
 			transition:
 				background-color 180ms ease-out,
 				border-color 180ms ease-out,
 				transform 180ms ease-out;
 		}
 
-		.layout-header__theme:hover {
+		.layout-header__control:hover {
 			transform: scale(var(--hover-scale));
 		}
 

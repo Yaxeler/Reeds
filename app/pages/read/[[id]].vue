@@ -29,6 +29,7 @@
 			if (route.params.id) return route.path
 			if (route.query.file === '1') return route.path + '?file=1'
 			if (route.query.example === '1') return route.path + '?example=1'
+			if (route.query.preview === '1') return route.path + '?preview=1'
 			return route.path
 		},
 		scrollToTop: false,
@@ -43,12 +44,13 @@
 	const {
 		document: pastedDocument,
 		documentStorageFailed,
-		draft,
+		draft: personalDraft,
 		fileDocument,
 		fileStorageFailed,
 		hasSavedFile,
 		openDraft,
 		openingDraft,
+		previewDocument,
 		restoreOpenedFile,
 		restorePersonalDocument,
 		settings,
@@ -59,6 +61,18 @@
 		readingCatalog.find(({ id }) => id === route.params.id),
 	)
 	const isFileRoute = !route.params.id && route.query.file === '1'
+	const isExampleRoute =
+		!route.params.id && !isFileRoute && route.query.example === '1'
+	const isPreviewRoute =
+		!route.params.id &&
+		!isFileRoute &&
+		!isExampleRoute &&
+		route.query.preview === '1'
+	const isPersonalRoute =
+		!route.params.id && !isFileRoute && !isExampleRoute && !isPreviewRoute
+	const draft = isPreviewRoute
+		? ref(previewDocument.value?.text ?? '')
+		: personalDraft
 	const { data: catalogDocument, status } = await useAsyncData(
 		() => `catalog-text:${catalogWork.value?.id ?? ''}`,
 		() =>
@@ -67,20 +81,18 @@
 				: Promise.resolve(null),
 	)
 	if (isFileRoute) await restoreOpenedFile()
-	else if (!route.params.id && route.query.example !== '1') {
-		await restorePersonalDocument()
-	}
+	else if (isPersonalRoute) await restorePersonalDocument()
 	const savedFileAvailable = ref(false)
 	const document = computed<null | ReadingDocument>(() => {
 		if (isFileRoute) return fileDocument.value
-		if (!route.params.id) {
-			return route.query.example === '1'
-				? exampleDocument
-				: pastedDocument.value
-		}
+		if (isExampleRoute) return exampleDocument
+		if (isPreviewRoute) return previewDocument.value
+		if (isPersonalRoute) return pastedDocument.value
 		return catalogDocument.value ?? null
 	})
-	const documentId = computed(() => document.value?.id)
+	const documentId = computed(() =>
+		isPreviewRoute ? undefined : document.value?.id,
+	)
 	const article = useTemplateRef<HTMLElement>('article')
 	const heading = useTemplateRef<HTMLElement>('heading')
 	const pageCount = computed(() => document.value?.pageStarts?.length ?? 1)
@@ -116,8 +128,10 @@
 		let returnTo = route.path.replace(/\/$/u, '')
 		if (isFileRoute) {
 			returnTo += '?file=1'
-		} else if (!route.params.id && route.query.example === '1') {
+		} else if (isExampleRoute) {
 			returnTo += '?example=1'
+		} else if (isPreviewRoute) {
+			returnTo += '?preview=1'
 		}
 		return { path: '/setup', query: { returnTo } }
 	})
@@ -135,16 +149,14 @@
 
 	async function submitDraft() {
 		if (!draft.value.trim() || openingDraft.value) return
-		const staysOnPage =
-			!route.params.id && !isFileRoute && route.query.example !== '1'
-		await openDraft()
-		if (!staysOnPage) return
+		await openDraft(draft.value)
+		if (!isPersonalRoute) return
 		draftOpen.value = false
 		heading.value?.focus({ preventScroll: true })
 	}
 
 	watch(draftOpen, (open) => {
-		if (open && !draft.value) void restorePersonalDocument()
+		if (open && !isPreviewRoute && !draft.value) void restorePersonalDocument()
 	})
 
 	async function turnPage(next: number, event: MouseEvent) {
@@ -175,7 +187,9 @@
 				savedFileAvailable.value = exists
 			})
 		}
-		if (!document.value) window.scrollTo({ behavior: 'instant', top: 0 })
+		if (isPreviewRoute || !document.value) {
+			window.scrollTo({ behavior: 'instant', top: 0 })
+		}
 		settingsOpen.value = matchMedia('(width > 70rem)').matches
 		if (isPageReload) return
 
@@ -335,7 +349,7 @@
 							type="submit"
 							:disabled="!draft.trim() || openingDraft"
 						>
-							Начать чтение
+							{{ isPreviewRoute ? 'Сохранить текст' : 'Начать чтение' }}
 						</BaseButton>
 					</form>
 				</CollapsibleContent>
@@ -367,14 +381,14 @@
 					v-else-if="documentStorageFailed && document === pastedDocument"
 					role="status"
 				>
-					Чтобы сохранить этот текст, разрешите браузеру хранить данные сайта.
+					Не удалось сохранить текст. Он доступен до перезагрузки страницы.
 				</p>
 
 				<p
 					v-else-if="progressStorageFailed"
 					role="status"
 				>
-					Чтобы сохранить место чтения, разрешите браузеру хранить данные сайта.
+					Не удалось сохранить место чтения.
 				</p>
 
 				<article

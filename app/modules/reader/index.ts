@@ -6,6 +6,7 @@ export { useReadingSettings } from '@/modules/reader/composables/useReadingSetti
 export { readingCatalog } from '@/modules/reader/constants/catalog'
 export { catalogGenres } from '@/modules/reader/constants/catalog'
 export {
+	defaultReadingSettings,
 	readingLineWidths,
 	readingSettingLimits,
 } from '@/modules/reader/constants/readingSettings'

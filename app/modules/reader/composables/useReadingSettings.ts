@@ -61,7 +61,7 @@ export function useReadingSettings() {
 	)
 	const settingsStorageMessage = computed(() =>
 		settingsStorageFailed.value
-			? 'Настройки действуют до перезагрузки. Проверьте, разрешено ли браузеру сохранять данные сайта.'
+			? 'Не удалось сохранить настройки. Они действуют до перезагрузки страницы.'
 			: '',
 	)
 

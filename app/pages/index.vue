@@ -7,24 +7,17 @@
 	import BaseTextarea from '@/common/ui/BaseTextarea.vue'
 	import {
 		CatalogCarousel,
+		defaultReadingSettings,
 		readingSettingLimits,
 		useReadingSession,
 	} from '@/modules/reader'
 
-	const {
-		document: savedDocument,
-		draft,
-		openDraft,
-		openExample,
-		openingDraft,
-		restorePersonalDocument,
-		settings,
-		settingsStorageMessage,
-	} = useReadingSession()
-	await restorePersonalDocument()
+	const { openPreview } = useReadingSession()
+	const draft = ref('')
+	const previewSize = ref(defaultReadingSettings.size)
 	const { cancelSectionScroll, scrollToSection } = useSectionScroll()
 	const sizePercent = computed(() =>
-		Number((settings.value.size * 100).toFixed(2)),
+		Number((previewSize.value * 100).toFixed(2)),
 	)
 	const motionPreference = matchMedia('(prefers-reduced-motion: reduce)')
 	const heroEmphasis = useTemplateRef('heroEmphasis')
@@ -222,13 +215,12 @@
 				</h2>
 
 				<p class="home__description">
-					Вставьте отрывок книги, статьи или учебника. В этом браузере
-					сохранится последний текст, который вы открыли из этой формы.
+					Вставьте отрывок книги, статьи или учебника.
 				</p>
 
 				<form
 					class="home__form"
-					@submit.prevent="openDraft"
+					@submit.prevent="openPreview(draft)"
 				>
 					<BaseTextarea
 						id="reading-draft"
@@ -240,14 +232,10 @@
 					/>
 
 					<BaseButton
-						:disabled="!draft.trim() || openingDraft"
+						:disabled="!draft.trim()"
 						type="submit"
 					>
-						{{
-							draft.trim() === savedDocument?.text
-								? 'Открыть сохранённый текст'
-								: 'Начать чтение'
-						}}
+						Начать чтение
 						<Icon
 							name="lucide:arrow-right"
 							mode="svg"
@@ -270,7 +258,7 @@
 
 				<input
 					id="preview-size"
-					v-model.number="settings.size"
+					v-model.number="previewSize"
 					class="home__range"
 					:aria-valuetext="`${sizePercent}%`"
 					v-bind="readingSettingLimits.size"
@@ -278,28 +266,12 @@
 				/>
 
 				<p
-					v-if="settingsStorageMessage"
-					role="status"
-				>
-					{{ settingsStorageMessage }}
-				</p>
-
-				<p
 					class="home__sample"
-					:style="{ fontSize: `${settings.size}rem` }"
+					:style="{ fontSize: `${previewSize}rem` }"
 				>
 					Утром река была совершенно тихой. На воде лежал лёгкий туман, и
 					дальний берег едва угадывался за камышами.
 				</p>
-
-				<BaseButton
-					:disabled="openingDraft"
-					variant="outline"
-					type="button"
-					@click="openExample"
-				>
-					Открыть пример
-				</BaseButton>
 			</div>
 		</section>
 	</div>
@@ -527,7 +499,6 @@
 		align-content: center;
 		min-block-size: 6rem;
 		inline-size: 100%;
-		margin-block-end: var(--space-3);
 		padding: var(--space-4);
 		border: 1px solid var(--border);
 		border-radius: var(--radius-panel);
@@ -553,8 +524,7 @@
 			inline-size: 100%;
 		}
 
-		.home__form > :deep(.base-button),
-		.home__preview :deep(.base-button) {
+		.home__form > :deep(.base-button) {
 			inline-size: 100%;
 		}
 

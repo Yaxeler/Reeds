@@ -28,7 +28,7 @@
 	const returnTo = computed(() => {
 		const destination = route.query.returnTo
 		return typeof destination === 'string' &&
-			/^\/read(?:\/[a-z\d-]+|\?(?:example|file)=1)?$/u.test(destination)
+			/^\/read(?:\/[a-z\d-]+|\?(?:example|file|preview)=1)?$/u.test(destination)
 			? destination
 			: '/'
 	})

@@ -307,12 +307,11 @@
 					variant="outline"
 				>
 					<NuxtLink
-						:aria-label="
-							genre ? `Все произведения жанра «${genre.label}»` : undefined
-						"
+						:class="{ 'catalog-carousel__genre-link': genre }"
+						:aria-label="genre ? `К жанру «${genre.label}»` : undefined"
 						:to="genre ? `/catalog/${genre.id}` : '/catalog'"
 					>
-						{{ genre ? 'Все произведения жанра' : 'Весь каталог' }}
+						{{ genre ? 'К жанру' : 'Весь каталог' }}
 						<Icon
 							name="lucide:arrow-up-right"
 							mode="svg"
@@ -455,11 +454,17 @@
 	}
 
 	.catalog-carousel--genre .catalog-carousel__header {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
 		align-items: center;
+		gap: var(--space-2);
 	}
 
-	.catalog-carousel--genre .catalog-carousel__header > :first-child {
-		flex-basis: 9rem;
+	.catalog-carousel__genre-link {
+		min-block-size: 44px;
+		padding-inline: var(--space-3);
+		font-size: var(--text-sm);
+		white-space: nowrap;
 	}
 
 	.catalog-carousel__title {
@@ -469,6 +474,10 @@
 		font-weight: var(--font-weight-regular);
 		letter-spacing: -0.04em;
 		line-height: var(--line-height-heading);
+	}
+
+	.catalog-carousel--genre .catalog-carousel__title {
+		overflow-wrap: anywhere;
 	}
 
 	.catalog-carousel__description {
