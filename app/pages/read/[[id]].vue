@@ -32,6 +32,7 @@
 			if (route.query.file === '1') return route.path + '?file=1'
 			if (route.query.example === '1') return route.path + '?example=1'
 			if (route.query.preview === '1') return route.path + '?preview=1'
+			if (route.query.paste === '1') return route.path + '?paste=1'
 			return route.path
 		},
 		scrollToTop: false,
@@ -73,6 +74,8 @@
 		route.query.preview === '1'
 	const isPersonalRoute =
 		!route.params.id && !isFileRoute && !isExampleRoute && !isPreviewRoute
+	const opensDraft = isPersonalRoute && route.query.paste === '1'
+	const draftOpen = ref(opensDraft)
 	const draft = isPreviewRoute
 		? ref(previewDocument.value?.text ?? '')
 		: personalDraft
@@ -94,7 +97,9 @@
 		return catalogDocument.value ?? null
 	})
 	const documentId = computed(() =>
-		isPreviewRoute ? undefined : document.value?.id,
+		isPreviewRoute || (opensDraft && draftOpen.value)
+			? undefined
+			: document.value?.id,
 	)
 	const article = useTemplateRef<HTMLElement>('article')
 	const heading = useTemplateRef<HTMLElement>('heading')
@@ -110,7 +115,6 @@
 		Boolean(catalogDocument.value?.chapterParagraphStarts),
 	)
 	const settingsOpen = ref(false)
-	const draftOpen = ref(false)
 	const pageAnimation = shallowRef<Animation>()
 	const blocks = computed(() => {
 		const current = document.value
@@ -145,7 +149,7 @@
 	async function submitDraft() {
 		if (!draft.value.trim() || openingDraft.value) return
 		await openDraft(draft.value)
-		if (!isPersonalRoute) return
+		if (!isPersonalRoute || opensDraft) return
 		draftOpen.value = false
 		heading.value?.focus({ preventScroll: true })
 	}
@@ -188,9 +192,13 @@
 		settingsOpen.value = viewport.value.isReaderSplit
 		if (isPageReload) return
 
-		const frame = requestAnimationFrame(() =>
-			heading.value?.focus({ preventScroll: true }),
-		)
+		const frame = requestAnimationFrame(() => {
+			if (opensDraft) {
+				window.document.querySelector<HTMLElement>('#reader-draft')?.focus()
+			} else {
+				heading.value?.focus({ preventScroll: true })
+			}
+		})
 		onBeforeUnmount(() => cancelAnimationFrame(frame))
 	})
 </script>
@@ -358,17 +366,18 @@
 					</form>
 				</CollapsibleContent>
 
-				<div class="reader__file">
-					<TextFilePicker />
-
-					<NuxtLink
-						v-if="!isFileRoute && (fileDocument || savedFileAvailable)"
-						:to="{ path: '/read', query: { file: '1' } }"
-					>
-						Последний открытый файл
-					</NuxtLink>
-				</div>
+				<TextFilePicker class="reader__file" />
 			</CollapsibleRoot>
+
+			<BaseButton
+				v-if="!isFileRoute && (fileDocument || savedFileAvailable)"
+				as-child
+				variant="outline"
+			>
+				<NuxtLink :to="{ path: '/read', query: { file: '1' } }">
+					Последний открытый файл
+				</NuxtLink>
+			</BaseButton>
 		</aside>
 
 		<template v-if="document">
@@ -546,10 +555,8 @@
 	}
 
 	.reader__file {
-		display: grid;
 		grid-column: 2;
 		grid-row: 1;
-		gap: var(--space-2);
 		min-inline-size: 0;
 	}
 
