@@ -32,7 +32,22 @@ export default defineNuxtConfig({
 		scan: false,
 	},
 
-	modules: ['@nuxt/eslint', '@pinia/nuxt', '@nuxt/icon'],
+	modules: [
+		'@nuxt/eslint',
+		'@pinia/nuxt',
+		'@nuxt/icon',
+		(_options, nuxt) => {
+			const { baseURL, head } = nuxt.options.app
+			const links = (head.link ??= [])
+
+			links.push({
+				href: `${baseURL.replace(/\/$/, '')}/favicon.png`,
+				rel: 'icon',
+				sizes: '32x32',
+				type: 'image/png',
+			})
+		},
+	],
 
 	nitro: {
 		prerender: {
