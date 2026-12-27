@@ -34,7 +34,6 @@
 		min-block-size: 44px;
 		inline-size: 100%;
 		padding: var(--space-1) var(--reader-tool-inset, var(--space-2));
-		color: var(--text);
 		text-align: start;
 	}
 

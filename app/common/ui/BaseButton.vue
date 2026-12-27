@@ -41,13 +41,7 @@
 		color: var(--on-accent);
 	}
 
-	.base-button--primary:disabled {
-		background: var(--disabled-bg);
-		color: var(--text-muted);
-		cursor: default;
-	}
-
-	.base-button--primary:where(:not(:disabled)):hover {
+	.base-button--primary:where(:not(:disabled, [aria-disabled='true'])):hover {
 		background: var(--accent-hover);
 	}
 
@@ -66,24 +60,24 @@
 		background: var(--icon-control-bg);
 	}
 
-	.base-button--icon:where(:disabled, [aria-disabled='true']) {
+	.base-button:where(:disabled, [aria-disabled='true']) {
 		border-color: var(--border);
+		background: var(--disabled-bg);
 		color: var(--text-muted);
 		cursor: default;
 	}
 
-	.base-button--outline:hover,
-	.base-button--ghost:hover,
-	.base-button--icon:where(:not(:disabled, [aria-disabled='true'])):hover {
+	.base-button--ghost:where(:not(:disabled, [aria-disabled='true'])):hover {
 		background: var(--surface-hover);
 	}
 
-	.base-button--outline:hover {
+	.base-button--outline:where(:not(:disabled, [aria-disabled='true'])):hover,
+	.base-button--icon:where(:not(:disabled, [aria-disabled='true'])):is(
+			:hover,
+			[aria-expanded='true']
+		) {
 		border-color: var(--accent);
-	}
-
-	.base-button--icon:where(:not(:disabled, [aria-disabled='true'])):hover {
-		border-color: var(--accent);
+		background: var(--surface-hover);
 	}
 
 	@media (hover: hover) and (prefers-reduced-motion: no-preference) {
@@ -94,7 +88,9 @@
 				transform 180ms ease-out;
 		}
 
-		.base-button:where(:not(:disabled, .base-button--icon)):hover {
+		.base-button:where(
+				:not(:disabled, [aria-disabled='true'], .base-button--icon)
+			):hover {
 			transform: translateY(-1px);
 		}
 

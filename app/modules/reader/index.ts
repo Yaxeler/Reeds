@@ -25,6 +25,7 @@ export {
 	setupLabels,
 	setupOptionLabels,
 	setupSteps,
+	sizeStep,
 	widthStep,
 } from '@/modules/reader/utils/readingSetup'
 export type { SetupValue } from '@/modules/reader/utils/readingSetup'

@@ -186,11 +186,12 @@
 				class="setup__options"
 				:class="{ 'setup__options--width': step.setting === 'lineWidth' }"
 			>
-				<button
+				<BaseButton
 					v-for="choice in choices"
 					:key="choice.value"
 					class="setup__option"
 					type="button"
+					variant="outline"
 					:aria-label="choice.label"
 					@click="choose(choice.value)"
 				>
@@ -202,7 +203,7 @@
 					>
 						{{ passage }}
 					</span>
-				</button>
+				</BaseButton>
 			</div>
 
 			<div class="setup__actions">
@@ -339,7 +340,6 @@
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 	}
 
-	.setup__option,
 	.setup__preview {
 		min-inline-size: 0;
 		padding: var(--space-3) var(--space-4);
@@ -348,35 +348,29 @@
 		background: var(--surface);
 	}
 
-	.setup__option {
+	.setup__options > .setup__option {
 		display: grid;
-		align-content: start;
 		justify-items: start;
+		place-content: start stretch;
 		gap: var(--space-1);
-		border-radius: var(--radius-panel);
-		border-color: var(--control-border);
+		min-inline-size: 0;
+		padding: var(--space-3) var(--space-4);
 		box-shadow: 0 2px 6px color-mix(in srgb, var(--text) 7%, transparent);
 		text-align: start;
 	}
 
 	.setup__option:hover {
-		border-color: var(--accent);
 		box-shadow: 0 3px 9px color-mix(in srgb, var(--text) 10%, transparent);
 	}
 
-	.setup__option:focus-visible {
-		outline: 2px solid var(--accent);
-		outline-offset: 3px;
-	}
-
 	.setup__option-title {
-		color: var(--accent);
 		font-size: var(--text-sm);
-		font-weight: var(--font-weight-bold);
 	}
 
 	.setup__sample {
+		color: var(--text);
 		font-size: calc(var(--reader-size) * var(--setup-sample-scale));
+		font-weight: var(--font-weight-regular);
 		letter-spacing: var(--reader-letter-spacing);
 		line-height: var(--reader-leading);
 		overflow-wrap: anywhere;
@@ -413,13 +407,6 @@
 	}
 
 	@media (prefers-reduced-motion: no-preference) {
-		.setup__option {
-			transition:
-				border-color 180ms ease-out,
-				box-shadow 180ms ease-out,
-				transform 180ms ease-out;
-		}
-
 		.setup__intro,
 		.setup__option,
 		.setup__preview {
@@ -432,12 +419,6 @@
 
 		.setup__option:nth-child(3) {
 			animation-delay: 100ms;
-		}
-	}
-
-	@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-		.setup__option:hover {
-			transform: scale(var(--hover-scale));
 		}
 	}
 
@@ -467,7 +448,7 @@
 			margin-inline-end: var(--space-2);
 		}
 
-		.setup__option,
+		.setup__options > .setup__option,
 		.setup__preview {
 			padding-block: var(--space-2);
 		}

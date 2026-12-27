@@ -231,22 +231,27 @@
 				v-model:open="settingsOpen"
 				class="reader__settings"
 			>
-				<CollapsibleTrigger class="reader__summary">
-					<Icon
-						class="reader__settings-icon"
-						name="lucide:sliders-horizontal"
-						mode="svg"
-						aria-hidden="true"
-					/>
+				<CollapsibleTrigger as-child>
+					<BaseButton
+						class="reader__summary"
+						type="button"
+						variant="ghost"
+					>
+						<Icon
+							name="lucide:sliders-horizontal"
+							mode="svg"
+							aria-hidden="true"
+						/>
 
-					<span>Настройки чтения</span>
+						<span>Настройки чтения</span>
 
-					<Icon
-						class="reader__chevron"
-						name="lucide:chevron-down"
-						mode="svg"
-						aria-hidden="true"
-					/>
+						<Icon
+							class="reader__chevron"
+							name="lucide:chevron-down"
+							mode="svg"
+							aria-hidden="true"
+						/>
+					</BaseButton>
 				</CollapsibleTrigger>
 
 				<CollapsibleContent class="reader__collapsible-content">
@@ -558,10 +563,7 @@
 	}
 
 	.reader__setup {
-		justify-content: center;
 		inline-size: 100%;
-		color: var(--text);
-		text-align: center;
 	}
 
 	.reader__draft-trigger {
@@ -581,32 +583,13 @@
 		padding: var(--space-2);
 	}
 
-	.reader__summary {
+	.reader__settings .reader__summary {
 		display: grid;
 		grid-template-columns: auto minmax(0, 1fr) auto;
-		align-items: center;
-		gap: var(--space-2);
 		min-block-size: 2.75rem;
 		inline-size: 100%;
 		padding: var(--space-2) var(--space-3);
-		border-radius: var(--radius-panel);
-		color: var(--text);
-		font-weight: var(--font-weight-bold);
 		text-align: start;
-	}
-
-	.reader__summary:hover {
-		background: var(--surface-hover);
-	}
-
-	.reader__summary:focus-visible {
-		outline: 2px solid var(--accent);
-		outline-offset: 3px;
-	}
-
-	.reader__settings-icon,
-	.reader__chevron {
-		color: var(--accent);
 	}
 
 	.reader__summary[data-state='open'] .reader__chevron {
@@ -622,10 +605,6 @@
 	}
 
 	@media (prefers-reduced-motion: no-preference) {
-		.reader__summary {
-			transition: background-color 240ms ease;
-		}
-
 		.reader__chevron {
 			transition: transform 260ms ease;
 		}

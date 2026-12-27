@@ -1,4 +1,6 @@
 <script setup lang="ts">
+	import BaseButton from '@/common/ui/BaseButton.vue'
+
 	defineProps<{ message: string }>()
 	const emit = defineEmits<{ dismiss: [] }>()
 </script>
@@ -16,15 +18,16 @@
 				{{ message }}
 			</p>
 
-			<button
+			<BaseButton
 				v-if="message"
 				type="button"
+				variant="icon"
 				class="base-toast__close"
 				aria-label="Закрыть уведомление"
 				@click="emit('dismiss')"
 			>
 				×
-			</button>
+			</BaseButton>
 		</div>
 	</Teleport>
 </template>
@@ -52,20 +55,6 @@
 	}
 
 	.base-toast__close {
-		flex-shrink: 0;
-		min-block-size: 44px;
-		min-inline-size: 44px;
-		border-radius: var(--radius-panel);
-		color: var(--text);
 		font-size: var(--text-lg);
-	}
-
-	.base-toast__close:hover {
-		background: var(--surface-hover);
-	}
-
-	.base-toast__close:focus-visible {
-		outline: 2px solid var(--accent);
-		outline-offset: 2px;
 	}
 </style>

@@ -8,13 +8,27 @@
 	import {
 		CatalogCarousel,
 		defaultReadingSettings,
+		getSetupOptions,
+		getSetupSettings,
 		readingSettingLimits,
+		readingStyle,
+		setupOptionLabels,
+		sizeStep,
 		useReadingSession,
 	} from '@/modules/reader'
 
 	const { openPreview } = useReadingSession()
 	const draft = ref('')
 	const previewSize = ref(defaultReadingSettings.size)
+	const setupSizeExamples = getSetupOptions(
+		defaultReadingSettings,
+		sizeStep,
+	).map((value, index) => ({
+		label: setupOptionLabels.size[index],
+		style: readingStyle(
+			getSetupSettings(defaultReadingSettings, [sizeStep], [value]),
+		),
+	}))
 	const { cancelSectionScroll, scrollToSection } = useSectionScroll()
 	const sizePercent = computed(() =>
 		Number((previewSize.value * 100).toFixed(2)),
@@ -274,6 +288,55 @@
 				</p>
 			</div>
 		</section>
+
+		<section
+			class="home__setup"
+			aria-labelledby="reading-setup"
+		>
+			<h2
+				id="reading-setup"
+				class="home__heading"
+			>
+				Мастер настроек чтения
+			</h2>
+
+			<div class="home__setup-panel">
+				<p class="home__setup-description">
+					Сравните короткие отрывки и выберите, какой вариант читать удобнее.
+					Мастер поможет подобрать размер текста, расстояние между буквами и
+					строками. Выбранные настройки можно применить в читалке.
+				</p>
+
+				<div class="home__setup-visual">
+					<ul
+						class="home__setup-examples"
+						aria-label="Примеры размера текста"
+					>
+						<li
+							v-for="{ label, style } in setupSizeExamples"
+							:key="label"
+							class="home__setup-example"
+							:style="style"
+						>
+							<span class="home__setup-label">{{ label }}</span>
+
+							<p class="home__setup-passage">Свет в окнах.</p>
+						</li>
+					</ul>
+
+					<BaseButton as-child>
+						<NuxtLink to="/setup">
+							Подобрать настройки
+							<Icon
+								name="lucide:arrow-right"
+								mode="svg"
+								aria-hidden="true"
+							/>
+						</NuxtLink>
+					</BaseButton>
+				</div>
+			</div>
+		</section>
 	</div>
 </template>
 
@@ -432,9 +495,9 @@
 
 	.home__step-copy {
 		display: grid;
-		grid-template-columns: minmax(10rem, 0.85fr) minmax(0, 1fr);
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
 		align-items: center;
-		gap: var(--space-4);
+		gap: var(--space-1) var(--space-4);
 	}
 
 	.home__step-description {
@@ -506,10 +569,78 @@
 		overflow-wrap: anywhere;
 	}
 
+	.home__setup {
+		display: grid;
+		gap: var(--space-4);
+		max-inline-size: 64rem;
+		margin-inline: auto;
+		padding: 0 var(--space-4) clamp(var(--space-6), 6vw, 4.5rem);
+	}
+
+	.home__setup-panel {
+		display: grid;
+		grid-template: 'visual description' / minmax(0, 1.15fr) minmax(0, 1fr);
+		align-items: center;
+		gap: clamp(var(--space-5), 4vw, calc(2 * var(--space-5)));
+		padding: clamp(var(--space-4), 4vw, calc(2 * var(--space-5)));
+		border: 1px solid var(--border);
+		border-radius: var(--radius-panel);
+		background: var(--surface);
+	}
+
+	.home__setup-visual {
+		display: grid;
+		grid-area: visual;
+		justify-items: start;
+		gap: var(--space-3);
+	}
+
+	.home__setup-description {
+		grid-area: description;
+		max-inline-size: 36ch;
+		color: var(--text-muted);
+		font-size: var(--text-lg);
+	}
+
+	.home__setup-examples {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--space-2);
+		inline-size: 100%;
+		margin: 0;
+		padding: 0;
+	}
+
+	.home__setup-example {
+		display: grid;
+		align-content: start;
+		gap: var(--space-1);
+		padding: var(--space-2) var(--space-3);
+		border: 1px solid var(--control-border);
+		border-radius: var(--radius-panel);
+		background: var(--bg);
+	}
+
+	.home__setup-label {
+		color: var(--accent);
+		font-size: var(--text-sm);
+		font-weight: var(--font-weight-bold);
+	}
+
+	.home__setup-passage {
+		font-size: var(--reader-size);
+		line-height: var(--reader-leading);
+		overflow-wrap: anywhere;
+	}
+
 	@media (width <= 42rem) {
 		.home__hero,
 		.home__workbench {
 			grid-template-columns: minmax(0, 1fr);
+		}
+
+		.home__setup-panel {
+			grid-template: 'description' 'visual' / minmax(0, 1fr);
 		}
 
 		.home__actions {

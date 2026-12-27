@@ -7,13 +7,16 @@
 		DropdownMenuTrigger,
 	} from 'reka-ui'
 
+	import BaseButton from '@/common/ui/BaseButton.vue'
+
 	type Theme = 'dark' | 'light' | 'system'
 
 	const navigationLinks = [
 		{ label: 'Библиотека', to: '/catalog' },
 		{ label: 'К чтению', to: '/read' },
+		{ label: 'Для кого', to: '/about' },
 	]
-	const mobileViewport = matchMedia('(width <= 34rem)')
+	const mobileViewport = matchMedia('(width <= 42rem)')
 	const isMobile = ref(mobileViewport.matches)
 	const storageKey = 'reeds-theme'
 	const theme = ref<Theme>('system')
@@ -119,12 +122,13 @@
 			</NuxtLink>
 		</nav>
 
-		<button
+		<BaseButton
 			class="layout-header__control"
 			:class="{ 'layout-header__theme--dark': isDark }"
 			:aria-pressed="isDark"
 			aria-label="Тёмная тема"
 			type="button"
+			variant="icon"
 			@click="toggleTheme"
 		>
 			<Icon
@@ -140,22 +144,26 @@
 				mode="svg"
 				aria-hidden="true"
 			/>
-		</button>
+		</BaseButton>
 
 		<DropdownMenuRoot
 			v-if="isMobile"
 			:modal="false"
 		>
-			<DropdownMenuTrigger
-				class="layout-header__control"
-				aria-label="Основная навигация"
-			>
-				<Icon
-					class="layout-header__menu-icon"
-					name="lucide:menu"
-					mode="svg"
-					aria-hidden="true"
-				/>
+			<DropdownMenuTrigger as-child>
+				<BaseButton
+					class="layout-header__control"
+					aria-label="Основная навигация"
+					type="button"
+					variant="icon"
+				>
+					<Icon
+						class="layout-header__menu-icon"
+						name="lucide:menu"
+						mode="svg"
+						aria-hidden="true"
+					/>
+				</BaseButton>
 			</DropdownMenuTrigger>
 
 			<DropdownMenuPortal>
@@ -281,34 +289,16 @@
 		outline-offset: 4px;
 	}
 
-	.layout-header__control {
+	.layout-header .layout-header__control {
 		display: grid;
 		justify-self: end;
-		block-size: max(44px, 2.5rem);
-		inline-size: max(44px, 2.5rem);
-		border: 1px solid var(--control-border);
-		border-radius: 50%;
-		background: var(--icon-control-bg);
-		color: var(--accent);
 		place-items: center;
-	}
-
-	.layout-header__control:hover,
-	.layout-header__control[aria-expanded='true'] {
-		border-color: var(--accent);
-		background: var(--surface-hover);
-	}
-
-	.layout-header__control:focus-visible {
-		outline: 2px solid var(--accent);
-		outline-offset: 3px;
 	}
 
 	.layout-header__sun,
 	.layout-header__moon,
 	.layout-header__menu-icon {
 		grid-area: 1 / 1;
-		color: var(--accent);
 		font-size: var(--text-lg);
 	}
 
@@ -376,6 +366,9 @@
 
 	.layout-header__menu-link[aria-current='page'] {
 		color: var(--accent);
+		text-decoration: underline;
+		text-decoration-thickness: 1px;
+		text-underline-offset: 0.2em;
 	}
 
 	.layout-header__menu-link[data-highlighted] {
@@ -397,17 +390,6 @@
 			transition:
 				background-size 240ms ease-out,
 				color 180ms ease-out;
-		}
-
-		.layout-header__control {
-			transition:
-				background-color 180ms ease-out,
-				border-color 180ms ease-out,
-				transform 180ms ease-out;
-		}
-
-		.layout-header__control:hover {
-			transform: scale(var(--hover-scale));
 		}
 
 		.layout-header__sun,
