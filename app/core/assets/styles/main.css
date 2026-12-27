@@ -1,3 +1,5 @@
 @import '@/core/assets/styles/foundation/variables.css';
 @import '@/core/assets/styles/foundation/reset.css';
 @import '@/core/assets/styles/foundation/base.css';
+@import '@/core/assets/styles/utilities/collapsible.css';
+@import '@/core/assets/styles/portals/navigation-menu.css';

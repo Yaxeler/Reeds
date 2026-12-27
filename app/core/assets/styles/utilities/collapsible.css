@@ -1,0 +1,33 @@
+@media (prefers-reduced-motion: no-preference) {
+	.collapsible-content[data-state='open'] {
+		animation: collapsible-open 340ms cubic-bezier(0.2, 0.65, 0.3, 1);
+	}
+
+	.collapsible-content[data-state='closed'] {
+		animation: collapsible-close 160ms ease-in;
+	}
+}
+
+@keyframes collapsible-open {
+	from {
+		block-size: 0;
+		overflow: clip;
+	}
+
+	to {
+		block-size: var(--reka-collapsible-content-height);
+		overflow: clip;
+	}
+}
+
+@keyframes collapsible-close {
+	from {
+		block-size: var(--reka-collapsible-content-height);
+		overflow: clip;
+	}
+
+	to {
+		block-size: 0;
+		overflow: clip;
+	}
+}

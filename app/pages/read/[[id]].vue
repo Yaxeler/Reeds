@@ -7,6 +7,7 @@
 
 	import type { ReadingDocument, ReadingPosition } from '@/modules/reader'
 
+	import { useLayoutViewport } from '@/common/composables/useLayoutViewport'
 	import BaseButton from '@/common/ui/BaseButton.vue'
 	import BaseTextarea from '@/common/ui/BaseTextarea.vue'
 	import {
@@ -57,6 +58,7 @@
 		settingsStorageMessage,
 	} = useReadingSession()
 	const route = useRoute()
+	const viewport = useLayoutViewport()
 	const catalogWork = computed(() =>
 		readingCatalog.find(({ id }) => id === route.params.id),
 	)
@@ -161,9 +163,9 @@
 
 	async function turnPage(next: number, event: MouseEvent) {
 		const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches
-		const mobile = matchMedia(
-			'(width <= 42rem), (hover: none) and (pointer: coarse)',
-		).matches
+		const mobile =
+			viewport.value.isMobile ||
+			matchMedia('(hover: none) and (pointer: coarse)').matches
 		const direction = next > page.value ? 1 : -1
 		if (!(await goToPage(next, mobile && !reducedMotion))) return
 		if (event.detail === 0) heading.value?.focus({ preventScroll: true })
@@ -190,7 +192,7 @@
 		if (isPreviewRoute || !document.value) {
 			window.scrollTo({ behavior: 'instant', top: 0 })
 		}
-		settingsOpen.value = matchMedia('(width > 70rem)').matches
+		settingsOpen.value = viewport.value.isReaderSplit
 		if (isPageReload) return
 
 		const frame = requestAnimationFrame(() =>
@@ -203,7 +205,11 @@
 <template>
 	<section
 		class="reader"
-		:class="{ 'reader--empty': !document }"
+		:class="{
+			'reader--empty': !document,
+			'reader--mobile': viewport.isMobile,
+			'reader--stacked': !viewport.isReaderSplit,
+		}"
 	>
 		<header class="reader__heading">
 			<h1
@@ -254,7 +260,7 @@
 					</BaseButton>
 				</CollapsibleTrigger>
 
-				<CollapsibleContent class="reader__collapsible-content">
+				<CollapsibleContent class="collapsible-content">
 					<div class="reader__controls">
 						<p
 							v-if="settingsStorageMessage"
@@ -334,7 +340,7 @@
 				</CollapsibleTrigger>
 
 				<CollapsibleContent
-					class="reader__collapsible-content reader__draft-content"
+					class="collapsible-content reader__draft-content"
 					:inert="!draftOpen"
 				>
 					<form
@@ -471,7 +477,7 @@
 					as-child
 					variant="outline"
 				>
-					<NuxtLink to="/catalog">К каталогу</NuxtLink>
+					<NuxtLink to="/catalog">К библиотеке</NuxtLink>
 				</BaseButton>
 			</div>
 		</template>
@@ -480,11 +486,11 @@
 			<p v-if="status === 'pending'">Загружаем текст…</p>
 
 			<p v-else-if="catalogWork">
-				Не удалось загрузить текст. Вернитесь в каталог и попробуйте снова.
+				Не удалось загрузить текст. Вернитесь в библиотеку и попробуйте снова.
 			</p>
 
 			<p v-else-if="route.params.id">
-				Текст не найден. Выберите произведение в каталоге на главной.
+				Текст не найден. Выберите произведение в библиотеке.
 			</p>
 
 			<p v-else>Откройте файл или вставьте свой текст.</p>
@@ -493,7 +499,7 @@
 				v-if="route.params.id"
 				to="/catalog"
 			>
-				К каталогу
+				К библиотеке
 			</NuxtLink>
 		</template>
 	</section>
@@ -532,6 +538,7 @@
 		grid-area: sidebar;
 		gap: var(--space-3);
 		min-inline-size: 0;
+		container-name: reader-sidebar;
 		container-type: inline-size;
 	}
 
@@ -607,38 +614,6 @@
 	@media (prefers-reduced-motion: no-preference) {
 		.reader__chevron {
 			transition: transform 260ms ease;
-		}
-
-		.reader__collapsible-content[data-state='open'] {
-			animation: reader-panel-open 340ms cubic-bezier(0.2, 0.65, 0.3, 1);
-		}
-
-		.reader__collapsible-content[data-state='closed'] {
-			animation: reader-panel-close 160ms ease-in;
-		}
-	}
-
-	@keyframes reader-panel-open {
-		from {
-			block-size: 0;
-			overflow: clip;
-		}
-
-		to {
-			block-size: var(--reka-collapsible-content-height);
-			overflow: clip;
-		}
-	}
-
-	@keyframes reader-panel-close {
-		from {
-			block-size: var(--reka-collapsible-content-height);
-			overflow: clip;
-		}
-
-		to {
-			block-size: 0;
-			overflow: clip;
 		}
 	}
 
@@ -780,33 +755,29 @@
 		grid-area: auto;
 	}
 
-	@media (width > 70rem) {
-		:global(html:has(.reader)) {
-			overflow-y: scroll;
-		}
+	:global(html:has(.reader:not(.reader--stacked))) {
+		overflow-y: scroll;
 	}
 
-	@media (width <= 70rem) {
-		.reader {
-			grid-template: 'heading' 'sidebar' 'article' 'back' / minmax(0, 1fr);
-		}
-
-		.reader--empty {
-			grid-template-areas: none;
-		}
-
-		.reader__sidebar {
-			gap: var(--space-4);
-		}
+	.reader--stacked {
+		grid-template: 'heading' 'sidebar' 'article' 'back' / minmax(0, 1fr);
 	}
 
-	@container (18.5rem <= inline-size < 19.5rem) {
+	.reader--stacked.reader--empty {
+		grid-template-areas: none;
+	}
+
+	.reader--stacked .reader__sidebar {
+		gap: var(--space-4);
+	}
+
+	@container reader-sidebar (18.5rem <= inline-size < 19.5rem) {
 		.reader__tools {
 			--reader-tool-inset: var(--space-1);
 		}
 	}
 
-	@container (inline-size < 18.5rem) {
+	@container reader-sidebar (inline-size < 18.5rem) {
 		.reader__tools {
 			grid-template-columns: minmax(0, 1fr);
 		}
@@ -817,14 +788,12 @@
 		}
 	}
 
-	@media (width <= 42rem) {
-		.reader__width {
-			display: none;
-		}
+	.reader--mobile .reader__width {
+		display: none;
+	}
 
-		.reader__article,
-		.reader__pagination {
-			max-inline-size: none;
-		}
+	.reader--mobile .reader__article,
+	.reader--mobile .reader__pagination {
+		max-inline-size: none;
 	}
 </style>

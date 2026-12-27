@@ -1,6 +1,7 @@
 <script setup lang="ts">
 	import { annotate } from 'rough-notation'
 
+	import { useLayoutViewport } from '@/common/composables/useLayoutViewport'
 	import { useSectionScroll } from '@/common/composables/useSectionScroll'
 	import homePhoto from '@/common/images/reading-table.jpg'
 	import BaseButton from '@/common/ui/BaseButton.vue'
@@ -18,6 +19,7 @@
 	} from '@/modules/reader'
 
 	const { openPreview } = useReadingSession()
+	const viewport = useLayoutViewport()
 	const draft = ref('')
 	const previewSize = ref(defaultReadingSettings.size)
 	const setupSizeExamples = getSetupOptions(
@@ -67,7 +69,7 @@
 		meta: [
 			{
 				content:
-					'Бесплатная читалка с настройками текста и каталогом русской классики. Откройте произведение или вставьте свой текст.',
+					'Бесплатная читалка с настройками текста и библиотекой русской классики. Откройте произведение или вставьте свой текст.',
 				name: 'description',
 			},
 		],
@@ -78,7 +80,10 @@
 <template>
 	<div
 		class="home"
-		:class="{ 'home--revealed': introRevealed }"
+		:class="{
+			'home--mobile': viewport.isMobile,
+			'home--revealed': introRevealed,
+		}"
 		@touchstart.passive="cancelSectionScroll"
 		@wheel.passive="cancelSectionScroll"
 	>
@@ -101,7 +106,7 @@
 				</p>
 
 				<p class="home__description">
-					Выберите книгу из каталога или вставьте свой текст. Настройте размер
+					Выберите книгу из библиотеки или вставьте свой текст. Настройте размер
 					букв, интервалы и ширину строки.
 				</p>
 
@@ -128,7 +133,7 @@
 							href="#featured"
 							@click="scrollToSection"
 						>
-							Выбрать из каталога
+							Выбрать из библиотеки
 						</a>
 					</BaseButton>
 				</div>
@@ -172,7 +177,7 @@
 						<h3 class="home__step-title">Выберите текст</h3>
 
 						<p class="home__step-description">
-							Откройте произведение из каталога или вставьте свой текст.
+							Откройте произведение из библиотеки или вставьте свой текст.
 						</p>
 					</div>
 				</li>
@@ -633,44 +638,42 @@
 		overflow-wrap: anywhere;
 	}
 
-	@media (width <= 42rem) {
-		.home__hero,
-		.home__workbench {
-			grid-template-columns: minmax(0, 1fr);
-		}
+	.home--mobile .home__hero,
+	.home--mobile .home__workbench {
+		grid-template-columns: minmax(0, 1fr);
+	}
 
-		.home__setup-panel {
-			grid-template: 'description' 'visual' / minmax(0, 1fr);
-		}
+	.home--mobile .home__setup-panel {
+		grid-template: 'description' 'visual' / minmax(0, 1fr);
+	}
 
-		.home__actions {
-			display: grid;
-			grid-template-columns: minmax(0, 1fr);
-			inline-size: 100%;
-			max-inline-size: 24rem;
-			margin-inline: auto;
-		}
+	.home--mobile .home__actions {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		inline-size: 100%;
+		max-inline-size: 24rem;
+		margin-inline: auto;
+	}
 
-		.home__actions :deep(.base-button) {
-			inline-size: 100%;
-		}
+	.home--mobile .home__actions :deep(.base-button) {
+		inline-size: 100%;
+	}
 
-		.home__form > :deep(.base-button) {
-			inline-size: 100%;
-		}
+	.home--mobile .home__form > :deep(.base-button) {
+		inline-size: 100%;
+	}
 
-		.home__steps {
-			grid-template-columns: minmax(0, 1fr);
-			gap: var(--space-5);
-		}
+	.home--mobile .home__steps {
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--space-5);
+	}
 
-		.home__step-copy {
-			grid-template-columns: minmax(0, 1fr);
-			gap: var(--space-1);
-		}
+	.home--mobile .home__step-copy {
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--space-1);
+	}
 
-		.home__hero-photo {
-			aspect-ratio: 1.63;
-		}
+	.home--mobile .home__hero-photo {
+		aspect-ratio: 1.63;
 	}
 </style>
