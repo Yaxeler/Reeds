@@ -1,9 +1,9 @@
 import Dexie from 'dexie'
 
-export interface ReadingDocument {
+import type { ReadingFileContent } from '@/modules/reader/utils/readingFile'
+
+export interface ReadingDocument extends ReadingFileContent {
 	id: string
-	pageStarts?: number[]
-	text: string
 	title: string
 }
 

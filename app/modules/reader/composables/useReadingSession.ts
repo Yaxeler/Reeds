@@ -169,7 +169,12 @@ function matchingDocument(
 	next: Omit<ReadingDocument, 'id'>,
 	source: string,
 ): ReadingDocument {
-	if (current?.text === next.text && current.title === next.title) {
+	if (
+		current?.text === next.text &&
+		current.title === next.title &&
+		(current.tables === next.tables ||
+			JSON.stringify(current.tables) === JSON.stringify(next.tables))
+	) {
 		return current
 	}
 	const id = `${source}:${crypto.getRandomValues(new Uint32Array(4)).join('-')}`

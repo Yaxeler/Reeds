@@ -12,6 +12,7 @@
 	import BaseTextarea from '@/common/ui/BaseTextarea.vue'
 	import {
 		exampleDocument,
+		getReadingPageBlocks,
 		loadCatalogDocument,
 		ReadingActionButton,
 		readingCatalog,
@@ -19,7 +20,7 @@
 		ReadingNumberControl,
 		readingSettingLimits,
 		readingStyle,
-		splitReadingParagraphs,
+		ReadingTable,
 		TextFilePicker,
 		useReadingProgress,
 		useReadingSession,
@@ -31,6 +32,7 @@
 			if (route.query.file === '1') return route.path + '?file=1'
 			if (route.query.example === '1') return route.path + '?example=1'
 			if (route.query.preview === '1') return route.path + '?preview=1'
+			if (route.query.paste === '1') return route.path + '?paste=1'
 			return route.path
 		},
 		scrollToTop: false,
@@ -72,6 +74,8 @@
 		route.query.preview === '1'
 	const isPersonalRoute =
 		!route.params.id && !isFileRoute && !isExampleRoute && !isPreviewRoute
+	const opensDraft = isPersonalRoute && route.query.paste === '1'
+	const draftOpen = ref(opensDraft)
 	const draft = isPreviewRoute
 		? ref(previewDocument.value?.text ?? '')
 		: personalDraft
@@ -93,7 +97,9 @@
 		return catalogDocument.value ?? null
 	})
 	const documentId = computed(() =>
-		isPreviewRoute ? undefined : document.value?.id,
+		isPreviewRoute || (opensDraft && draftOpen.value)
+			? undefined
+			: document.value?.id,
 	)
 	const article = useTemplateRef<HTMLElement>('article')
 	const heading = useTemplateRef<HTMLElement>('heading')
@@ -109,21 +115,12 @@
 		Boolean(catalogDocument.value?.chapterParagraphStarts),
 	)
 	const settingsOpen = ref(false)
-	const draftOpen = ref(false)
 	const pageAnimation = shallowRef<Animation>()
-	const paragraphs = computed(() => {
+	const blocks = computed(() => {
 		const current = document.value
 		if (!current) return []
-		const text = current.pageStarts
-			? current.text
-					.slice(
-						current.pageStarts[page.value],
-						current.pageStarts[page.value + 1],
-					)
-					.trim()
-			: current.text
-		const paragraphs = splitReadingParagraphs(text)
-		return hasChapters.value ? paragraphs.slice(1) : paragraphs
+		const pageBlocks = getReadingPageBlocks(current, page.value)
+		return hasChapters.value ? pageBlocks.slice(1) : pageBlocks
 	})
 	const readerStyle = computed(() => readingStyle(settings.value))
 	const setupLocation = computed(() => {
@@ -152,7 +149,7 @@
 	async function submitDraft() {
 		if (!draft.value.trim() || openingDraft.value) return
 		await openDraft(draft.value)
-		if (!isPersonalRoute) return
+		if (!isPersonalRoute || opensDraft) return
 		draftOpen.value = false
 		heading.value?.focus({ preventScroll: true })
 	}
@@ -195,9 +192,13 @@
 		settingsOpen.value = viewport.value.isReaderSplit
 		if (isPageReload) return
 
-		const frame = requestAnimationFrame(() =>
-			heading.value?.focus({ preventScroll: true }),
-		)
+		const frame = requestAnimationFrame(() => {
+			if (opensDraft) {
+				window.document.querySelector<HTMLElement>('#reader-draft')?.focus()
+			} else {
+				heading.value?.focus({ preventScroll: true })
+			}
+		})
 		onBeforeUnmount(() => cancelAnimationFrame(frame))
 	})
 </script>
@@ -365,17 +366,18 @@
 					</form>
 				</CollapsibleContent>
 
-				<div class="reader__file">
-					<TextFilePicker />
-
-					<NuxtLink
-						v-if="!isFileRoute && (fileDocument || savedFileAvailable)"
-						:to="{ path: '/read', query: { file: '1' } }"
-					>
-						Последний открытый файл
-					</NuxtLink>
-				</div>
+				<TextFilePicker class="reader__file" />
 			</CollapsibleRoot>
+
+			<BaseButton
+				v-if="!isFileRoute && (fileDocument || savedFileAvailable)"
+				as-child
+				variant="outline"
+			>
+				<NuxtLink :to="{ path: '/read', query: { file: '1' } }">
+					Последний открытый файл
+				</NuxtLink>
+			</BaseButton>
 		</aside>
 
 		<template v-if="document">
@@ -416,13 +418,23 @@
 						Глава {{ page + 1 }}
 					</h2>
 
-					<p
-						v-for="(paragraph, index) in paragraphs"
+					<template
+						v-for="(block, index) in blocks"
 						:key="index"
-						class="reader__paragraph"
 					>
-						{{ paragraph }}
-					</p>
+						<ReadingTable
+							v-if="block.type === 'table'"
+							class="reader__table"
+							:table="block"
+						/>
+
+						<p
+							v-else
+							class="reader__paragraph"
+						>
+							{{ block.text }}
+						</p>
+					</template>
 				</article>
 
 				<nav
@@ -543,10 +555,8 @@
 	}
 
 	.reader__file {
-		display: grid;
 		grid-column: 2;
 		grid-row: 1;
-		gap: var(--space-2);
 		min-inline-size: 0;
 	}
 
@@ -707,7 +717,10 @@
 		white-space: pre-wrap;
 	}
 
-	.reader__paragraph + .reader__paragraph {
+	.reader__paragraph + .reader__paragraph,
+	.reader__paragraph + .reader__table,
+	.reader__table + .reader__paragraph,
+	.reader__table + .reader__table {
 		margin-block-start: 1em;
 	}
 
